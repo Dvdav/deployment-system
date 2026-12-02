@@ -1,8 +1,10 @@
 # DS-006 — Deployment Planning: обзор и декомпозиция
 **Проект:** Deployment System · **Дата:** 19.11.2026 · **Статус:** согласованная архитектура; технические спецификации частей требуют детализации перед реализацией.
 
+**Терминология:** [Domain Model Glossary](../DOMAIN_MODEL_GLOSSARY.md).
+
 ## Цель
-Сформировать проверяемый и фиксируемый DeploymentPlan на основании снимка текущего состава DRAFT либо immutable ACTIVE ReleaseManifest для READY, размещения компонентов по EnvironmentServer, DeploymentProfile/ExecutionDefinition и ComponentDependency. DeploymentPlan описывает *что, где и в каком порядке* делать. DeploymentExecution/история фиксирует *что произошло*. Настоящий запуск Jenkins/Ansible и Temporal orchestration относятся к DS-007.
+Сформировать проверяемый и фиксируемый DeploymentPlan на основании снимка текущего состава DRAFT либо immutable ACTIVE ReleaseManifest для READY, размещения компонентов по ComponentEnvironmentConfig и ComponentInventoryHost (ссылки на InventoryHost), ActionProfile/ExternalJobDefinition и ComponentDependency. DeploymentPlan описывает *что, где и в каком порядке* делать. DeploymentExecution/история фиксирует *что произошло*. Настоящий запуск Jenkins/Ansible и Temporal orchestration относятся к DS-007.
 
 ## Шесть частей
 1. [DS-006.1 — Basic Planning](DS-006.1_Basic_Planning_RU.md) — состав, targets, операции, проверки.
