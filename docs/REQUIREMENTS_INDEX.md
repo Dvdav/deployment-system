@@ -1,0 +1,91 @@
+# Deployment System — Requirements Index
+
+Актуализация: 02.12.2026. Область: спецификации ветки main, глоссарий, инженерные правила и Architecture Handover от 14.11.2026 (проектный контекст).
+Статус: навигационный индекс, не новая спецификация и не утверждение новых бизнес-решений.
+
+## Как пользоваться (предлагаемый рабочий протокол)
+
+1. Перед обсуждением новой темы, изменением требований, созданием issue или спецификации открыть этот индекс, найти тему/синоним и прочитать указанные первичные разделы в актуальной ветке. Не отвечать по старому Handover или по индексу вместо источника.
+2. Если вопрос уже согласован, сослаться на источник и не запрашивать повторное утверждение, если пользователь не просит пересмотреть решение. Если источники расходятся, показать обе формулировки; явно датированное согласованное изменение отличать от неподтверждённого предложения. Не выбирать правило только по дате файла.
+3. Для OPEN обсуждать только нерешённую часть. Для CONFLICT установить, является ли расхождение устаревшей ссылкой или реально незакрытым решением. Не переносить неподтверждённое требование в новый DS.
+4. После согласования изменения обновлять первичный раздел, ссылки потребителей и этот индекс одним согласованным изменением. Идентификаторы Q-* ниже стабильны, названия и якоря источников можно уточнять. В смежных DS ссылаться на существующий контракт вместо повторного определения.
+5. Если индекс отсутствует, устарел или не охватывает тему, искать в актуальных DS, глоссарии, issues и при необходимости Handover. Индекс не подтверждает реализацию.
+
+## Карта документов
+
+| Документ | Ответственность |
+|---|---|
+| [DS-001](specifications/DS-001_Foundation_Technical_Spec_RU.md) | Foundation, bootstrap, локальная разработка, PostgreSQL/Flyway, health API, UI, Docker, функциональная приёмка |
+| [DS-002](specifications/DS-002_Nexus_Connections_Technical_Spec_RU.md) | NexusConnection, NexusRepository, credentials, диагностика, HTTP/retry, lifecycle, API/UI |
+| [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) | ArtifactSource interface, Maven search/version/asset, checksum, SNAPSHOT resolution, проверки, контракт будущих модулей |
+| DS-004 | Отдельного файла в main нет; Component Registry частично определён DS-003 и глоссарием |
+| DS-005 | Отдельного файла в main нет; границы и физическая модель требуют детализации; см. глоссарий и DS-006 |
+| [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) | Планирование, декомпозиция, сквозные правила, READY Gate |
+| [DS-006.1](specifications/DS-006.1_Basic_Planning_RU.md) | Входные данные, операции, targets, profiles, базовые проверки |
+| [DS-006.2](specifications/DS-006.2_Dependencies_RU.md) | Граф зависимостей, внешние компоненты, порядок и исключения |
+| [DS-006.3](specifications/DS-006.3_Plan_UI_RU.md) | Plan UI, DnD, предупреждения, подтверждения |
+| [DS-006.4](specifications/DS-006.4_Smart_Redeployment_RU.md) | Последнее известное состояние, частичный redeploy, Force Redeploy, downgrade |
+| [DS-006.5](specifications/DS-006.5_Execution_Lifecycle_RU.md) | Статусы, ручные решения, аудит, доказательство TESTING success |
+| [DS-006.6](specifications/DS-006.6_Concurrency_Safety_RU.md) | Блокировки и конкурентные executions |
+| [DS-007](specifications/DS-007_Deployment_Execution_Decisions_RU.md) | Component-based execution, Temporal, барьеры, таймауты, retry, recovery |
+| [DOMAIN_MODEL_GLOSSARY](DOMAIN_MODEL_GLOSSARY.md) | Канонические имена, старые названия, согласованные/предлагаемые SQL-имена, открытые расхождения |
+| [ENGINEERING_GUIDELINES](ENGINEERING_GUIDELINES.md) | Тесты, CI, зависимости, безопасность и протокол приёмки |
+| Architecture Handover, 14.11.2026 | Исторический контекст, не замена актуальным DS; доступен как файл проекта ChatGPT, не найден среди docs в main |
+
+## Индекс вопросов
+
+Статусы: AGREED — правило явно согласовано; PARTIAL — правило есть, детали открыты; OPEN — решение не подтверждено. Статус относится к вопросу, не к реализации. Ссылки указывают на конкретный файл и именованный раздел; при расхождениях см. ниже.
+
+| ID | Вопрос / ключевые слова | Первичный раздел | Связанные источники | Статус |
+|---|---|---|---|---|
+| Q-001 | Стек, структура backend/frontend, модули | [DS-001](specifications/DS-001_Foundation_Technical_Spec_RU.md) §1–2 | Engineering Guidelines | AGREED |
+| Q-002 | Health API, System Status UI | [DS-001](specifications/DS-001_Foundation_Technical_Spec_RU.md) §3 | — | AGREED |
+| Q-003 | БД, Flyway, system_info, Docker, два режима запуска | [DS-001](specifications/DS-001_Foundation_Technical_Spec_RU.md) §4–6 | README | AGREED |
+| Q-004 | CI, unit/integration/E2E, DoD, security scanning, SBOM | [Engineering Guidelines](ENGINEERING_GUIDELINES.md) | DS-001 §5, §7–8, §10–11 | PARTIAL |
+| Q-005 | Nexus connection, URL, SSRF, lifecycle | [DS-002](specifications/DS-002_Nexus_Connections_Technical_Spec_RU.md) §2–3 | DS-003 Scope | AGREED |
+| Q-006 | NexusRepository registration, RELEASE/SNAPSHOT, archive/restore | [DS-002](specifications/DS-002_Nexus_Connections_Technical_Spec_RU.md) §3, §6–7 | DS-003 Scope | AGREED |
+| Q-007 | Внешние интеграции, health, диагностика, concurrent checks | [DS-002](specifications/DS-002_Nexus_Connections_Technical_Spec_RU.md) §4 | DS-003 «Технические решения» | AGREED |
+| Q-008 | HTTP client, timeout, retry/backoff, 429/502/503/504 | [DS-002 §4.1](specifications/DS-002_Nexus_Connections_Technical_Spec_RU.md#41-общий-nexus-http-client--retry-policy-ds-002-и-ds-003) | DS-003 «Технические решения» — использует тот же контракт | AGREED |
+| Q-009 | Credentials, encryption, rotation, секреты | [DS-002](specifications/DS-002_Nexus_Connections_Technical_Spec_RU.md) §5 | DS-001 §5; DS-006.1 snapshots; Handover §6 | PARTIAL |
+| Q-010 | Nexus REST, UI, dependency guards, аудит | [DS-002](specifications/DS-002_Nexus_Connections_Technical_Spec_RU.md) §7–9 | DS-003 «Оставшиеся задачи» | PARTIAL |
+| Q-011 | ArtifactSource interface vs entity/table, UUID, credentials | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md#scope) Scope | DS-002 §6; Glossary §2 | AGREED |
+| Q-012 | Maven coordinates, groupId/artifactId, Component registration | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) «Поиск и версии», «Регистрация компонента», «Контракт будущих модулей» | Glossary §3, §5–6; будущий DS-004 | AGREED для поведения, имя join table OPEN |
+| Q-013 | Version dropdown, сортировка, пагинация, partial failure | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) «Поиск и версии», «Технические решения», «Контракт будущих модулей» | DS-002 §4.1 | PARTIAL |
+| Q-014 | SNAPSHOT logical version / timestamped build, момент resolution, Retry | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) «Поиск и версии», «Проверки доступности и целостности» | DS-006.1/4 | AGREED |
+| Q-015 | Artifact identity, checksum SHA-256/SHA-512, extension/classifier | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) «Идентичность артефакта» | DS-006 Overview READY Gate; DS-006.4; Glossary §7 | AGREED; совместимость Nexus OPEN |
+| Q-016 | Проверка Nexus перед READY, перед первым STOP, daily READY checks | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) «Проверки доступности и целостности» | DS-006 Overview READY Gate; DS-006.1 | PARTIAL (scheduler/уведомления открыты) |
+| Q-017 | Environment groups, DEV/UAT/PROD, SNAPSHOT restrictions | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) READY Gate | DS-003 «Контракт будущих модулей»; Handover §3 (история) | AGREED для актуальных gate rules |
+| Q-018 | ComponentEnvironmentConfig, InventoryHost, targets, ActionProfile | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §3, §5–6 | DS-006.1; будущие DS-004/005 | PARTIAL |
+| Q-019 | Job definition, branch, parameter defaults/overrides, contract revisions | Handover §6 (историческое решение о defaults/overrides) | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §3, §5; DS-006.1; будущая спецификация | PARTIAL |
+| Q-020 | Release DRAFT/READY, immutable Manifest, archived/SUPERSEDED, snapshots | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) READY Gate | DS-003 «Контракт будущих модулей»; DS-006.5; Handover §7 для ещё не перенесённых деталей | PARTIAL |
+| Q-021 | READY Gate, TESTING success, Production Gate, CR | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) READY Gate | DS-003 identity/checks; DS-006.5; ServiceNow OPEN | PARTIAL |
+| Q-022 | DeploymentPlan, snapshot, profile/target/job validation, optional STOP/START/VALIDATE | [DS-006.1](specifications/DS-006.1_Basic_Planning_RU.md) «Правила» | DS-006 Overview; DS-003; DS-007 | PARTIAL |
+| Q-023 | Dependency graph, reverse STOP, external dependencies, operator exclusion | [DS-006.2](specifications/DS-006.2_Dependencies_RU.md) «Утверждённое поведение» | DS-006.3; DS-007 | AGREED в рамках MVP |
+| Q-024 | Plan UI, order, DnD, warnings, acknowledgement | [DS-006.3](specifications/DS-006.3_Plan_UI_RU.md) «Основной экран», «Перестановка», «Решения оператора» | DS-006.2/4 | PARTIAL |
+| Q-025 | Smart redeploy, force, last known state, partial targets, downgrade | [DS-006.4](specifications/DS-006.4_Smart_Redeployment_RU.md) «Источник истины», «Построение повторного плана», «Downgrade и READY» | DS-003; DS-006.5 | PARTIAL |
+| Q-026 | Execution statuses, SUCCEEDED, SKIPPED, MANUALLY_COMPLETED, audit | [DS-006.5](specifications/DS-006.5_Execution_Lifecycle_RU.md) «Статусы», «Ошибки и действия», «Immutable audit», «Связь с Release и READY Gate» | DS-007 execution mechanics | PARTIAL |
+| Q-027 | Concurrency lock key, duration, external components, DRAFT edits | [DS-006.6](specifications/DS-006.6_Concurrency_Safety_RU.md) «Утверждённое правило», «Надёжность» | DS-006 Overview; DS-007 | PARTIAL |
+| Q-028 | Phase-based vs Component-based, ALL_AT_ONCE, stage barriers | [DS-007](specifications/DS-007_Deployment_Execution_Decisions_RU.md) «Утверждённая модель исполнения» | DS-006.1/2/3/4 | AGREED |
+| Q-029 | Timeout, external job correlation, retry, late response, recovery, operator | [DS-007](specifications/DS-007_Deployment_Execution_Decisions_RU.md) «Согласование с DS-006», «Уточнения» | DS-006.5/6; [issue #7](https://github.com/Dvdav/deployment-system/issues/7) (ссылка из DS-007, содержимое здесь не сверено) | PARTIAL |
+| Q-030 | Domain naming, DeploymentProfile→ActionProfile, Server→InventoryHost, SQL | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §1–7 | DS-002/003/006; Handover | PARTIAL |
+| Q-031 | ServiceNow CR, approval binding, env/window/execution | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) «Вопросы для детализации», READY Gate | Handover §3/7/9 | OPEN (CR не отменён) |
+| Q-032 | Release.revision, active execution vs READY→DRAFT, final release status | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) «Вопросы для детализации» | Handover §7/9; DS-006.6 | OPEN |
+| Q-033 | Env import/export, labels, host membership, inventory topology | Handover §5 (исторический контекст) | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §3, §5–6; DS-006.1; будущий DS-005 | PARTIAL; актуальную модель сверить |
+| Q-034 | REMOVE, rollback, rolling, parallel independent components | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) «Сквозные утверждённые ограничения» | DS-007; Handover §8–11 | PARTIAL; не добавлять автоматически |
+
+## Известные расхождения / устаревшие ссылки (не новые решения)
+
+| ID | Источники | Что проверить |
+|---|---|---|
+| C-001 | DS-006 Overview «Вопросы для детализации» / READY Gate vs DS-003 «Идентичность артефакта» и «Проверки доступности и целостности» (02.12) | Overview ещё называет checksum и точки проверок открытыми. DS-003 явно согласовал checksum и три точки проверки; реальная совместимость Nexus остаётся открытой. Уточнить ссылки Overview, не переоткрывать согласованное. |
+| C-002 | DS-007 «Согласование с DS-006»/«Уточнения» (19.11) vs DS-006.5 и DS-006 Overview READY Gate (02.12) | DS-007 оставляет влияние MANUALLY_COMPLETED на итог/гейт открытым; DS-006.5/Overview определяют его как подтверждение конкретной операции, допустимое для SUCCEEDED при выполнении остальных условий. Синхронизировать ссылки; не смешивать с SKIPPED. |
+| C-003 | Handover §4/7/8/9 vs DS-003, DS-006 Overview, DS-007 и Glossary | Устаревшие ArtifactSource entity, ручной groupId, фиксация SNAPSHOT на Manifest, READY-before-TESTING, старые имена и открытый выбор execution strategy. В актуальных DS есть новые явно согласованные правила. Не восстанавливать прежнюю модель из Handover. |
+| C-004 | Handover §5 vs DS-006.4 | Старое правило «все targets» отличать от нового smart redeployment: все необходимые targets, без произвольного ручного выбора; точная актуальная семантика в DS-006.4. |
+| C-005 | README «DS-001 версия 1.1» vs DS-001 header (1.2 от 29.11) | Метаданные README устарели; не использовать номер версии из README как приоритет. |
+| C-006 | DS-007 vs DS-006.6 | DS-007 оставляет concurrency locks открытыми; DS-006.6 определяет granularity/duration; техническая реализация остаётся открытой. |
+
+Не является исчерпывающим аудитом всех противоречий. Полнота DS-004/005, полная сверка GitHub issues, реализация и тесты не проверялись. Не закрывать вопросы по этому индексу без чтения источников.
+
+## Обновление индекса
+
+При изменении требования найти Q-ID, изменить ссылку/статус и при необходимости добавить новый Q-ID или запись C-ID. Не удалять старый ID без указателя на замену. При появлении DS-004/005 перенести ссылки на их реальные разделы, сохранив ссылки на общие контракты DS-002/003. Не дублировать содержание общего контракта в индексе. При расхождении файла и индекса первичный файл требуется перечитать.
