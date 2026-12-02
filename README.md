@@ -29,7 +29,11 @@ docker compose -f compose.dev.yaml ps
 )
 ```
 
-PostgreSQL доступна только на `127.0.0.1`. Если порт 5432 занят, задайте свободный `POSTGRES_PORT` в `.env`. Backend использует тот же порт, имя БД и пользователя. При необходимости JDBC URL можно задать через `SPRING_DATASOURCE_URL` без учётных данных в URL. Spring Boot по умолчанию слушает порт 8080. Для frontend выполните в отдельном терминале `npm --prefix frontend run dev`. Стартовая страница доступна на `http://localhost:5173/`, если порт Vite свободен.
+PostgreSQL доступна только на `127.0.0.1`. Если порт 5432 занят, задайте свободный `POSTGRES_PORT` в `.env`. Backend использует тот же порт, имя БД и пользователя. При необходимости JDBC URL можно задать через `SPRING_DATASOURCE_URL` без учётных данных в URL. Spring Boot по умолчанию слушает порт 8080. Для frontend выполните в отдельном терминале `npm --prefix frontend run dev`. Страница System Status доступна на `http://localhost:5173/`, если порт Vite свободен.
+
+На странице `/` статусы Backend API и PostgreSQL обновляются при открытии и по кнопке `Refresh status`. Vite проксирует запросы к `http://127.0.0.1:8080`. Для другого адреса задайте `BACKEND_URL` при запуске Vite. При недоступном backend или таймауте браузера (5 секунд) состояние PostgreSQL отображается как `UNKNOWN`.
+
+Тесты интерфейса запускаются командой `npm --prefix frontend test`. Для них используются Vitest (MIT), React Testing Library (MIT) и jsdom (MIT). Эти зависимости используются при разработке и обработке тестового DOM.
 
 ### Проверка health API
 

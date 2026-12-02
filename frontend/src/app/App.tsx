@@ -1,13 +1,15 @@
-import { Container, CssBaseline, Typography } from '@mui/material';
+import { AppBar, Container, CssBaseline, Toolbar, Typography } from '@mui/material';
+import SystemStatus from '../features/system/SystemStatus';
 
 export default function App() {
   return (
     <>
       <CssBaseline />
-      <Container component="main" maxWidth="md" sx={{ py: { xs: 4, sm: 8 } }}>
-        <Typography component="h1" variant="h3">
-          Deployment System
-        </Typography>
+      <AppBar position="static" elevation={0} sx={{ bgcolor: '#18364a' }}>
+        <Toolbar><Typography component="h1" variant="h6">Deployment System</Typography></Toolbar>
+      </AppBar>
+      <Container component="main" maxWidth="sm" sx={{ py: 6 }}>
+        {window.location.pathname === '/' ? <SystemStatus /> : <Typography>Page not found</Typography>}
       </Container>
     </>
   );
