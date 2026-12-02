@@ -138,3 +138,16 @@ docker compose -f compose.dev.yaml exec postgres sh -c '
 
 - [DS-001 — Foundation & Local Development Environment](docs/specifications/DS-001_Foundation_Technical_Spec_RU.md) — согласованное техническое задание, версия 1.1.
 - [DS-006 — Deployment Planning: обзор и 6 частей](docs/specifications/DS-006_Deployment_Planning_Overview_RU.md) — архитектурные решения и декомпозиция для будущей реализации.
+
+### Сквозной тест Foundation
+
+С установленными Node.js 22, npm 10 и работающим Docker выполните:
+
+```sh
+cd frontend
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright (Apache-2.0) используется для тестов в Chromium. На Linux зависимости браузера можно установить через `npx playwright install --with-deps chromium`. Тест создаёт отдельный Compose-проект со случайным портом и собственным томом. Он открывает страницу, обновляет статусы, останавливает и восстанавливает PostgreSQL, затем останавливает backend. После проверки удаляются контейнеры, локальные образы и том этого тестового проекта. При сбое скриншот и trace сохраняются в `frontend/test-results/`.
