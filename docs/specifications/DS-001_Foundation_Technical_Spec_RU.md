@@ -373,8 +373,8 @@ DS-001 **готов**, когда все пять функциональных �
 ## 13. План следующих этапов (не обязательства DS-001)
 
 - **DS-002:** Nexus 3 подключения (несколько серверов), ввод токена оператором и шифрование при сохранении, `Check Connection` (без авто-загрузки огромного перечня repositories).
-- **DS-003:** ручная регистрация и проверка Maven repositories как `ArtifactSource` с выбранным оператором типом RELEASE/SNAPSHOT, поиск реальных Maven артефактов.
-- **DS-004:** Component Registry, связи с Artifact Sources и просмотр версий без выбора release версии.
+- **DS-003:** поиск Maven-артефактов и проверка их доступности и идентичности через `ArtifactSource` (Java-интерфейс); первая реализация — `NexusRepository`, использующая зарегистрированные в DS-002 репозитории (`nexus_repository`). Отдельная таблица `artifact_source` не создаётся.
+- **DS-004:** Component Registry, связи M:N с зарегистрированными `NexusRepository` и просмотр версий без выбора release версии.
 - **DS-005:** Environment Management — группы DEVELOPMENT/TESTING/PRODUCTION, Drag & Drop перестановка и перенос между группами с подтверждением, ручное добавление серверов, компонентные labels через реальный Registry.
 - **DS-006:** Jenkins/Ansible controller/job/parameter integration.
 - **DS-007:** Release Management + immutable Manifest.
