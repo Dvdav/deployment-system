@@ -5,3 +5,11 @@ spring:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB}
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
+    hikari:
+      data-source-properties:
+        connectTimeout: 2
+        socketTimeout: 5
+
+deployment:
+  health:
+    readiness-timeout: ${READINESS_TIMEOUT:2s}
