@@ -2,7 +2,7 @@
 **Проект:** Deployment System · **Дата:** 19.11.2026 · **Статус:** согласованная архитектура; технические спецификации частей требуют детализации перед реализацией.
 
 ## Цель
-Сформировать проверяемый и фиксируемый DeploymentPlan на основании immutable ACTIVE ReleaseManifest, размещения компонентов по EnvironmentServer, DeploymentProfile/ExecutionDefinition и ComponentDependency. DeploymentPlan описывает *что, где и в каком порядке* делать. DeploymentExecution/история фиксирует *что произошло*. Настоящий запуск Jenkins/Ansible и Temporal orchestration относятся к DS-007.
+Сформировать проверяемый и фиксируемый DeploymentPlan на основании снимка текущего состава DRAFT либо immutable ACTIVE ReleaseManifest для READY, размещения компонентов по EnvironmentServer, DeploymentProfile/ExecutionDefinition и ComponentDependency. DeploymentPlan описывает *что, где и в каком порядке* делать. DeploymentExecution/история фиксирует *что произошло*. Настоящий запуск Jenkins/Ansible и Temporal orchestration относятся к DS-007.
 
 ## Шесть частей
 1. [DS-006.1 — Basic Planning](DS-006.1_Basic_Planning_RU.md) — состав, targets, операции, проверки.
@@ -13,7 +13,7 @@
 6. [DS-006.6 — Concurrency & Safety](DS-006.6_Concurrency_Safety_RU.md) — взаимные блокировки и безопасная конкуренция.
 
 ## Сквозные утверждённые ограничения
-- Immutable ReleaseManifest, snapshot DeploymentPlan при запуске; версия артефакта в плане не редактируется.
+- Immutable ReleaseManifest создаётся только при DRAFT → READY. Для DRAFT сохраняется неизменяемый снимок состава и фактических артефактов в DeploymentExecution; ссылка на Manifest отсутствует. Для READY используется только ACTIVE Manifest. Snapshot DeploymentPlan при запуске неизменяем; версия артефакта в плане не редактируется.
 - Операции: STOP, DEPLOY, START, VALIDATE; STOP/START/VALIDATE настраиваемые; VALIDATE — после последней операции, приводящей сервис в рабочее состояние.
 - Между независимыми компонентами — последовательное выполнение по умолчанию с ручной перестановкой, только если ограничения зависимостей соблюдены. На необходимых серверах одного компонента — ALL_AT_ONCE.
 - Dependency graph автоматически обнаруживается; никакого молчаливого STOP/START компонентов вне Release.
@@ -28,4 +28,15 @@ DS-006 задаёт правила формирования, проверки, �
 - Нужны ли STOP/START при специализированных deploy jobs, которые управляют процессом сами; способ конфигурации такой семантики.
 - Разграничение результатов операции, компонента и всего Execution, в т.ч. невозможность операционного завершения.
 - Механизм durable distributed locks и точка их атомарного захвата.
-- Production gate: SUCCEEDED означает завершённую раскатку *конкретного* Manifest; правила учёта ручных подтверждений должны быть проверяемыми.
+- ServiceNow CR: перенос release-level проверок на READY согласован; точная привязка CR к окружению, окну и конкретному Execution и необходимость повторной проверки ещё не согласованы. Не считать CR отменённым.
+- DS-003: обязательность checksum и поведение при его отсутствии, точки повторной проверки Nexus и технические детали API остаются открытыми. Без подтверждённой идентичности нельзя засчитать тестовый deployment для READY.
+- Release Management: атомарная проверка состава при READY и политика изменения Release при активном Execution; терминальное состояние после production rollout (включая несколько PROD) не согласовано.
+
+## READY Gate — согласовано 02.12.2026
+- DRAFT допускает deployment в DEVELOPMENT (SNAPSHOT и RELEASE) и TESTING (только RELEASE); PRODUCTION запрещён. READY допускает deployment в соответствии с теми же ограничениями типов артефактов и активным Manifest.
+- Для DRAFT не создаётся предварительный/CANDIDATE Manifest. Перед исполнением фиксируется состав и точная идентичность фактически выбранных артефактов в неизменяемом snapshot DeploymentExecution; последующее изменение Release или Registry не изменяет этот snapshot.
+- Переход DRAFT → READY блокируется, пока история DS не подтверждает успешное развертывание текущего полного состава RELEASE-артефактов данного Release хотя бы в одном окружении группы TESTING (включая UAT; отдельный UAT gate не нужен). Успешный DEPLOY означает факт установки, не автоматически прохождение функциональных тестов. Оператор принимает решение о переводе в READY. Состояние SUCCEEDED допускает аудируемые MANUALLY_COMPLETED для необходимых операций (DS-006.5).
+- При сопоставлении учитываются componentId, repository, groupId, artifactId, version, extension, classifier и подтверждённая идентичность содержимого (checksum/точный asset; контракт DS-003 ещё уточняется). Изменённый состав или идентичность требует подтверждённого успешного TESTING deployment нового состава; одной строки версии недостаточно. DEVELOPMENT deployment не является доказательством для READY. Проверки прежнего release-level Production Gate перенесены на DRAFT → READY.
+- ReleaseManifest создаётся только после успешной проверки READY Gate, фиксирует все идентифицирующие поля артефактов и остаётся неизменяемым. Изменение extension/classifier в Component Registry применяется к DRAFT и новым Release; существующий READY сохраняет старые значения из Manifest, а запущенные и исторические Executions не изменяются. В MVP одна актуальная комбинация формата на компонент; история форматов/множественные форматы в Registry не нужны. Если соответствующий артефакт недоступен, сообщить оператору; не подменять его молча.
+- Production Gate на уровне Release: только READY с ACTIVE Manifest; повторное требование TESTING success при каждом PROD deployment не нужно. Проверки targets/profiles/контрактов, безопасности и доступности конкретного deployment не отменяются. ServiceNow CR — отдельный открытый вопрос.
+- Potential Downgrade по истории целевого окружения — предупреждение при планировании, не блокер (DS-006.3/4).
