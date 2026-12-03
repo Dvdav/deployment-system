@@ -17,9 +17,9 @@
 
 | Domain name | PostgreSQL | Назначение | Связи / источник |
 |---|---|---|---|
-| NexusConnection | nexus_connection | Зарегистрированное подключение к Nexus, credentials, lifecycle и диагностика | 1:N с NexusRepository; DS-005 |
-| NexusRepository | nexus_repository | Зарегистрированный репозиторий SNAPSHOT либо RELEASE; независимая диагностика | N:1 NexusConnection; M:N Component; DS-005/003 |
-| ArtifactSource | нет | Java-интерфейс источника артефактов; NexusRepository — первая реализация | Не дублировать UUID, конфигурацию или credentials; DS-003 |
+| NexusConnection | nexus_connection | Зарегистрированное подключение к Nexus, credentials, lifecycle и диагностика | 1:N с NexusRepository; DS-003 |
+| NexusRepository | nexus_repository | Зарегистрированный репозиторий SNAPSHOT либо RELEASE; независимая диагностика | N:1 NexusConnection; M:N Component; DS-003/005 |
+| ArtifactSource | нет | Java-интерфейс источника артефактов; NexusRepository — первая реализация | Не дублировать UUID, конфигурацию или credentials; DS-005 |
 
 Не создавать таблицу artifact_source. Сетевые операции — в сервисе, не в persistence entity. Credentials принадлежат NexusConnection.
 
@@ -29,7 +29,7 @@
 
 | Domain name | Предлагаемое SQL-имя | Назначение / смысл | Связи и примечания |
 |---|---|---|---|
-| Component | component | Каталог развёртываемых компонентов | Maven artifactId/name, groupId; M:N NexusRepository; DS-003/004 |
+| Component | component | Каталог развёртываемых компонентов | Maven artifactId/name, groupId; M:N NexusRepository; DS-005/004 |
 | Environment | environment | Каталог окружений | Группы DEVELOPMENT, TESTING, PRODUCTION |
 | ComponentEnvironmentConfig | component_environment_config | Настройки компонента в конкретном окружении, включая Ansible settings | Component + Environment |
 | ActionProfile | action_profile | Конфигурация STOP/DEPLOY/START/VALIDATE и параметров конкретного действия | Component + Environment + operation; ссылка на ExternalJobDefinition |
@@ -48,9 +48,9 @@ ComponentEnvironmentConfig и ActionProfile не являются синоним
 
 | Domain name | SQL-имя / хранение | Назначение | Источник |
 |---|---|---|---|
-| Release | release (предлагаемое) | Рабочий релиз DRAFT/READY | DS-003/006 |
-| ReleaseComponent | release_component (предлагаемое) | Выбранные компонент, repositoryId и логическая версия | DS-003 |
-| ReleaseManifest | release_manifest (предлагаемое) | Неизменяемый снимок точных RELEASE-артефактов, создаваемый при DRAFT → READY | DS-003/006 |
+| Release | release (предлагаемое) | Рабочий релиз DRAFT/READY | DS-005/006 |
+| ReleaseComponent | release_component (предлагаемое) | Выбранные компонент, repositoryId и логическая версия | DS-005 |
+| ReleaseManifest | release_manifest (предлагаемое) | Неизменяемый снимок точных RELEASE-артефактов, создаваемый при DRAFT → READY | DS-005/006 |
 | DeploymentPlan | не утверждено | Проверяемый план операций: что, где и в каком порядке | DS-006 |
 | DeploymentExecution | deployment_execution (предлагаемое) | Конкретный запуск, неизменяемый snapshot состава и плана, история результата | DS-006/007 |
 | DeploymentStep | deployment_step (предлагаемое) | Операция над Component + Environment + InventoryHost в рамках исполнения | DS-006.5 |
@@ -69,7 +69,7 @@ DRAFT Execution не требует Manifest; READY Execution ссылается
 | ExecutionContractRevision | ExternalJobContractRevision | Соответствие по назначению в согласованном каталоге |
 | ComponentDeploymentTarget | ComponentInventoryHost | Согласованное переименование; связь через ComponentEnvironmentConfig |
 | Server | InventoryHost | Согласованное переименование; хост Ansible Inventory |
-| ArtifactSource (таблица/сущность Nexus) | NexusRepository | ArtifactSource остаётся интерфейсом; DS-005/003 |
+| ArtifactSource (таблица/сущность Nexus) | NexusRepository | ArtifactSource остаётся интерфейсом; DS-003/005 |
 | DeploymentTemplate | Не использовать как отдельный каталог собственных defaults | Handover: заменён моделью внешнего job и профиля действия |
 
 Server переименован в InventoryHost. EnvironmentServer не является автоматическим синонимом InventoryHost: связь InventoryHost ↔ Environment M:N согласована в DS-002 §3.1, физическая таблица environment_inventory_host согласована в §3.19; планирование использует ComponentEnvironmentConfig и ComponentInventoryHost. ComponentArtifactSource из Handover — устаревшее имя связи с прежней моделью ArtifactSource; актуальная семантика Component ↔ NexusRepository M:N подтверждена, имя связующей таблицы не подтверждено. Не придумывать имя без согласования. Названия DeploymentController, ExecutionBranch, ExecutionParameterDefinition, ParameterOverride, ChangeRequestReference из Handover требуют сверки с новыми спецификациями; не считать утверждёнными физическими таблицами.
@@ -83,14 +83,14 @@ Server переименован в InventoryHost. EnvironmentServer не явл�
 
 ## 7. Исключённые объекты
 
-- **ComponentConfigRevision / component_config_revision** — исключены из модели MVP по решению от 02.12.2026. Приоритет имеет актуальный DS-003: Component хранит одну текущую комбинацию extension/classifier, а историческая идентичность артефакта сохраняется в неизменяемых ReleaseManifest и DeploymentExecution. Отдельную сущность и таблицу ревизий формата не создавать. Вопрос закрыт.
+- **ComponentConfigRevision / component_config_revision** — исключены из модели MVP по решению от 02.12.2026. Приоритет имеет актуальный DS-005: Component хранит одну текущую комбинацию extension/classifier, а историческая идентичность артефакта сохраняется в неизменяемых ReleaseManifest и DeploymentExecution. Отдельную сущность и таблицу ревизий формата не создавать. Вопрос закрыт.
 
 ## 8. Источники
 
 - Обсуждение модели и десяти названий 29.11.2026; подтверждение переименования ExecutionDefinition → ExternalJobDefinition.
 - [DS-001 Foundation](specifications/DS-001_Foundation_Technical_Spec_RU.md).
-- [DS-005 Nexus Connections](specifications/DS-005_Nexus_Connections_Technical_Spec_RU.md), §6.
-- [DS-003 Artifact Sources](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md), редакция 02.12.2026.
+- [DS-003 Nexus Connections](specifications/DS-003_Nexus_Connections_Technical_Spec_RU.md), §6.
+- [DS-005 Artifact Sources](specifications/DS-005_Artifact_Sources_Technical_Spec_RU.md), редакция 02.12.2026.
 - [DS-006 Deployment Planning](specifications/DS-006_Deployment_Planning_Overview_RU.md), [DS-006.5 Execution Lifecycle](specifications/DS-006.5_Execution_Lifecycle_RU.md).
 - [DS-007 Deployment Execution](specifications/DS-007_Deployment_Execution_Decisions_RU.md).
 - Architecture Handover от 14.11.2026 — исторический контекст, не источник более новых утверждённых имён.
