@@ -36,7 +36,8 @@
 | ComponentInventoryHost | component_inventory_host | Привязка компонента в конкретном окружении к хосту inventory | ComponentEnvironmentConfig ↔ InventoryHost; точные ключи уточнить в DS-004/005 |
 | ExternalJobDefinition | external_job_definition | Переиспользуемое описание внешнего Jenkins/Ansible job | Не привязано непосредственно к Component/Environment; выбирается через ActionProfile |
 | ComponentDependency | component_dependency | Направленная техническая зависимость компонентов | Component → Component; DS-006.2 |
-| InventoryHost | inventory_host | Хост Ansible Inventory | Используется ComponentInventoryHost; логическая связь с Environment M:N, физическую модель уточнить |
+| InventoryHost | inventory_host | Хост Ansible Inventory | Используется ComponentInventoryHost; связь с Environment M:N через environment_inventory_host (DS-002 §3.19) |
+| Environment ↔ InventoryHost (связь) | environment_inventory_host | Принадлежность хоста окружению | Составной PK (environment_id, inventory_host_id), оба поля FK; DS-002 §3.19 |
 | ExternalJobContractRevision | external_job_contract_revision | Ревизия контракта параметров внешнего job | N:1 ExternalJobDefinition; параметры/ветки и способ хранения уточнить |
 
 ComponentEnvironmentConfig и ActionProfile не являются синонимами: первый описывает настройки компонента в окружении, второй — конкретное действие и связь с внешним job.
@@ -71,11 +72,11 @@ DRAFT Execution не требует Manifest; READY Execution ссылается
 | ArtifactSource (таблица/сущность Nexus) | NexusRepository | ArtifactSource остаётся интерфейсом; DS-005/003 |
 | DeploymentTemplate | Не использовать как отдельный каталог собственных defaults | Handover: заменён моделью внешнего job и профиля действия |
 
-Server переименован в InventoryHost. EnvironmentServer не является автоматическим синонимом InventoryHost: логическая связь InventoryHost ↔ Environment M:N согласована в DS-002 §3.1, отдельную физическую модель уточнить; планирование использует ComponentEnvironmentConfig и ComponentInventoryHost. ComponentArtifactSource из Handover — устаревшее имя связи с прежней моделью ArtifactSource; актуальная семантика Component ↔ NexusRepository M:N подтверждена, имя связующей таблицы не подтверждено. Не придумывать имя без согласования. Названия DeploymentController, ExecutionBranch, ExecutionParameterDefinition, ParameterOverride, ChangeRequestReference из Handover требуют сверки с новыми спецификациями; не считать утверждёнными физическими таблицами.
+Server переименован в InventoryHost. EnvironmentServer не является автоматическим синонимом InventoryHost: связь InventoryHost ↔ Environment M:N согласована в DS-002 §3.1, физическая таблица environment_inventory_host согласована в §3.19; планирование использует ComponentEnvironmentConfig и ComponentInventoryHost. ComponentArtifactSource из Handover — устаревшее имя связи с прежней моделью ArtifactSource; актуальная семантика Component ↔ NexusRepository M:N подтверждена, имя связующей таблицы не подтверждено. Не придумывать имя без согласования. Названия DeploymentController, ExecutionBranch, ExecutionParameterDefinition, ParameterOverride, ChangeRequestReference из Handover требуют сверки с новыми спецификациями; не считать утверждёнными физическими таблицами.
 
 ## 6. Открытые расхождения
 
-1. **InventoryHost / EnvironmentServer:** логическая связь M:N согласована, уточнить физическую структуру принадлежности хостов к Environment; переименование Server → InventoryHost и связь ComponentInventoryHost через ComponentEnvironmentConfig согласованы.
+1. **InventoryHost / EnvironmentServer:** связь M:N и физическая структура environment_inventory_host с составным PK/FK согласованы в DS-002 §3.19; остальные ограничения и индексы уточнить; переименование Server → InventoryHost и связь ComponentInventoryHost через ComponentEnvironmentConfig согласованы.
 2. **Component ↔ NexusRepository:** согласована связь M:N, не найдено подтверждённое актуальное имя join table.
 3. **Физическая модель:** для объектов без утверждённого SQL-имени варианты в §3–4 являются предложением по конвенции, не готовыми миграциями. Не добавлять преждевременные таблицы будущих модулей.
 4. **DS-006:** согласованные переименования синхронизированы в Overview, 006.1, 006.2, 006.4 и 006.5 (02.12.2026).
