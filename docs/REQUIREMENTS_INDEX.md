@@ -51,7 +51,7 @@
 | Q-004 | CI, unit/integration/E2E, DoD, security scanning, SBOM | [Engineering Guidelines](ENGINEERING_GUIDELINES.md) | DS-001 §5, §7–8, §10–11 | PARTIAL |
 | Q-005 | Nexus connection, URL, SSRF, lifecycle | [DS-003](specifications/DS-003_Nexus_Connections_Technical_Spec_RU.md) §2–3 | DS-005 Scope | AGREED |
 | Q-006 | NexusRepository registration, RELEASE/SNAPSHOT, archive/restore | [DS-003](specifications/DS-003_Nexus_Connections_Technical_Spec_RU.md) §3, §6–7 | DS-005 Scope | AGREED |
-| Q-007 | Внешние интеграции, health, диагностика, concurrent checks | [DS-003](specifications/DS-003_Nexus_Connections_Technical_Spec_RU.md) §4 | DS-005 «Технические решения» | AGREED |
+| Q-007 | Внешние интеграции, health, диагностика, concurrent checks, ручная проверка по индикатору NexusConnection/NexusRepository | [DS-003](specifications/DS-003_Nexus_Connections_Technical_Spec_RU.md) §4, §8 | DS-005 «Технические решения» | AGREED |
 | Q-008 | HTTP client, timeout, retry/backoff, 429/502/503/504 | [DS-003 §4.1](specifications/DS-003_Nexus_Connections_Technical_Spec_RU.md#41-общий-nexus-http-client--retry-policy-ds-003-и-ds-005) | DS-005 «Технические решения» — использует тот же контракт | AGREED |
 | Q-009 | Credentials, encryption, rotation, секреты | [DS-003](specifications/DS-003_Nexus_Connections_Technical_Spec_RU.md) §5 | DS-001 §5; DS-006.1 snapshots; Handover §6 | PARTIAL |
 | Q-010 | Nexus REST, UI, dependency guards, аудит | [DS-003](specifications/DS-003_Nexus_Connections_Technical_Spec_RU.md) §7–9 | DS-005 «Оставшиеся задачи»; DS-002 §3.15 (общий AuditService) | PARTIAL; реализация аудита Nexus и Environments DEFERRED, не блокирует A-01/A-02 |
