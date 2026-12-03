@@ -79,7 +79,7 @@
 | Q-033 | Env import/export, labels, host membership, inventory topology | DS-002 §3.1/4; Handover §5 (исторический контекст) | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §3, §5–6; DS-006.1; [DS-002](specifications/DS-002_Environment_Management_RU.md) §3.1/4 | PARTIAL; M:N и операции со связью согласованы, физическая модель и остальное OPEN |
 | Q-034 | REMOVE, rollback, rolling, parallel independent components | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) «Сквозные утверждённые ограничения» | DS-007; Handover §8–11 | PARTIAL; не добавлять автоматически |
 
-| Q-035 | Environments UI, левая колонка, три постоянно видимые группы, drag-and-drop, Add Environment, inline Enter, ACTIVE/ARCHIVED; правая область, список хостов, Add Server, повторное добавление и удаление связи | [DS-002](specifications/DS-002_Environment_Management_RU.md) §1–3.1 | DS-001 §13; A-01 | AGREED для перечисленного поведения; остальной UI и детали OPEN |
+| Q-035 | Environments UI, левая колонка, три постоянно видимые группы, drag-and-drop, Add Environment, inline Enter, ACTIVE/ARCHIVED; правая область, список хостов, Add Server, повторное добавление и удаление связи; корзина при наведении, подтверждение, блокирующие зависимости, inline-переименование окружения | [DS-002](specifications/DS-002_Environment_Management_RU.md) §1–3.2 | DS-001 §13; A-01 | AGREED для перечисленного поведения; остальной UI и детали OPEN |
 
 ## Известные расхождения / устаревшие ссылки (не новые решения)
 
