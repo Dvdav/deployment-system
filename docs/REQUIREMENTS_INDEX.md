@@ -1,6 +1,6 @@
 # Deployment System — Requirements Index
 
-Актуализация: 02.12.2026. Область: спецификации ветки main, глоссарий, инженерные правила и Architecture Handover от 14.11.2026 (проектный контекст).
+Актуализация: 03.12.2026. Область: спецификации ветки main, глоссарий, инженерные правила и Architecture Handover от 14.11.2026 (проектный контекст).
 Статус: навигационный индекс, не новая спецификация и не утверждение новых бизнес-решений.
 
 ## Как пользоваться (предлагаемый рабочий протокол)
@@ -23,7 +23,7 @@
 | [DS-002](specifications/DS-002_Nexus_Connections_Technical_Spec_RU.md) | NexusConnection, NexusRepository, credentials, диагностика, HTTP/retry, lifecycle, API/UI |
 | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) | ArtifactSource interface, Maven search/version/asset, checksum, SNAPSHOT resolution, проверки, контракт будущих модулей |
 | DS-004 | Отдельного файла в main нет; Component Registry частично определён DS-003 и глоссарием |
-| DS-005 | Отдельного файла в main нет; границы и физическая модель требуют детализации; см. глоссарий и DS-006 |
+| [DS-005](specifications/DS-005_Environment_Management_RU.md) | Environment Management, A-01: левая колонка, группы, DnD, inline-создание и lifecycle; остальной UI и физическая модель открыты |
 | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) | Планирование, декомпозиция, сквозные правила, READY Gate |
 | [DS-006.1](specifications/DS-006.1_Basic_Planning_RU.md) | Входные данные, операции, targets, profiles, базовые проверки |
 | [DS-006.2](specifications/DS-006.2_Dependencies_RU.md) | Граф зависимостей, внешние компоненты, порядок и исключения |
@@ -58,7 +58,7 @@
 | Q-014 | SNAPSHOT logical version / timestamped build, момент resolution, Retry | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) «Поиск и версии», «Проверки доступности и целостности» | DS-006.1/4 | AGREED |
 | Q-015 | Artifact identity, checksum SHA-256/SHA-512, extension/classifier | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) «Идентичность артефакта» | DS-006 Overview READY Gate; DS-006.4; Glossary §7 | AGREED; совместимость Nexus OPEN |
 | Q-016 | Проверка Nexus перед READY, перед первым STOP, daily READY checks | [DS-003](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md) «Проверки доступности и целостности» | DS-006 Overview READY Gate; DS-006.1 | PARTIAL (scheduler/уведомления открыты) |
-| Q-017 | Environment groups, DEV/UAT/PROD, SNAPSHOT restrictions | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) READY Gate | DS-003 «Контракт будущих модулей»; Handover §3 (история) | AGREED для актуальных gate rules |
+| Q-017 | Environment groups, DEV/UAT/PROD, SNAPSHOT restrictions | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) READY Gate | DS-003 «Контракт будущих модулей»; [DS-005](specifications/DS-005_Environment_Management_RU.md) §1; Handover §3 (история) | AGREED для актуальных gate rules |
 | Q-018 | ComponentEnvironmentConfig, InventoryHost, targets, ActionProfile | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §3, §5–6 | DS-006.1; будущие DS-004/005 | PARTIAL |
 | Q-019 | Job definition, branch, parameter defaults/overrides, contract revisions | Handover §6 (историческое решение о defaults/overrides) | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §3, §5; DS-006.1; будущая спецификация | PARTIAL |
 | Q-020 | Release DRAFT/READY, immutable Manifest, archived/SUPERSEDED, snapshots | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) READY Gate | DS-003 «Контракт будущих модулей»; DS-006.5; Handover §7 для ещё не перенесённых деталей | PARTIAL |
@@ -74,8 +74,10 @@
 | Q-030 | Domain naming, DeploymentProfile→ActionProfile, Server→InventoryHost, SQL | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §1–7 | DS-002/003/006; Handover | PARTIAL |
 | Q-031 | ServiceNow CR, approval binding, env/window/execution | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) «Вопросы для детализации», READY Gate | Handover §3/7/9 | OPEN (CR не отменён) |
 | Q-032 | Release.revision, active execution vs READY→DRAFT, final release status | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) «Вопросы для детализации» | Handover §7/9; DS-006.6 | OPEN |
-| Q-033 | Env import/export, labels, host membership, inventory topology | Handover §5 (исторический контекст) | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §3, §5–6; DS-006.1; будущий DS-005 | PARTIAL; актуальную модель сверить |
+| Q-033 | Env import/export, labels, host membership, inventory topology | Handover §5 (исторический контекст) | [Glossary](DOMAIN_MODEL_GLOSSARY.md) §3, §5–6; DS-006.1; [DS-005](specifications/DS-005_Environment_Management_RU.md) §4 | PARTIAL; актуальную модель сверить |
 | Q-034 | REMOVE, rollback, rolling, parallel independent components | [DS-006 Overview](specifications/DS-006_Deployment_Planning_Overview_RU.md) «Сквозные утверждённые ограничения» | DS-007; Handover §8–11 | PARTIAL; не добавлять автоматически |
+
+| Q-035 | Environments UI, левая колонка, три постоянно видимые группы, drag-and-drop, Add Environment, inline Enter, ACTIVE/ARCHIVED | [DS-005](specifications/DS-005_Environment_Management_RU.md) §1–3 | DS-001 §13; A-01 | AGREED для перечисленного поведения; остальной UI и детали OPEN |
 
 ## Известные расхождения / устаревшие ссылки (не новые решения)
 
@@ -92,4 +94,4 @@
 
 ## Обновление индекса
 
-При изменении требования найти Q-ID, изменить ссылку/статус и при необходимости добавить новый Q-ID или запись C-ID. Не удалять старый ID без указателя на замену. При появлении DS-004/005 перенести ссылки на их реальные разделы, сохранив ссылки на общие контракты DS-002/003. Не дублировать содержание общего контракта в индексе. При расхождении файла и индекса первичный файл требуется перечитать.
+При изменении требования найти Q-ID, изменить ссылку/статус и при необходимости добавить новый Q-ID или запись C-ID. Не удалять старый ID без указателя на замену. По мере детализации DS-004/005 переносить ссылки на их реальные разделы, сохранив ссылки на общие контракты DS-002/003. Не дублировать содержание общего контракта в индексе. При расхождении файла и индекса первичный файл требуется перечитать.
