@@ -26,13 +26,13 @@ DS — внутренняя корпоративная система для у�
 | ADR-003 | Spring Boot modular monolith; package-by-feature | Принято |
 | ADR-004 | React + TypeScript + Vite; feature-based frontend | Принято |
 | ADR-005 | Material UI (MUI) как UI-библиотека | Принято |
-| ADR-006 | Конфигурация из переменных окружения в DS-001; шифрование токенов только в DS-002 | Принято |
+| ADR-006 | Конфигурация из переменных окружения в DS-001; шифрование токенов только в DS-005 | Принято |
 | ADR-010 | Приёмка каждой функциональной задачи отдельно + финальный сквозной тест | Принято |
 
 ### 1.2 Границы и ограничения
 
 - **В scope:** инженерная инфраструктура приложения, базовое системное API/страница, настоящая БД, документация запуска.
-- **Вне scope:** Nexus connect/token encryption/Artifact Sources (DS-002/003), Component Registry, Environment Management и DnD, Jenkins/Ansible в качестве *управляемых DS контроллеров*, Temporal, Releases, Deployments, роли/SSO, промышленное развертывание, полноценные security gates.
+- **Вне scope:** Nexus connect/token encryption/Artifact Sources (DS-005/003), Component Registry, Environment Management и DnD, Jenkins/Ansible в качестве *управляемых DS контроллеров*, Temporal, Releases, Deployments, роли/SSO, промышленное развертывание, полноценные security gates.
 - CI/CD самого продукта, автоматизированные тесты как инженерные задачи и общие правила приёмки вынесены в [Engineering Guidelines](../ENGINEERING_GUIDELINES.md). Jenkins CI не является функциональностью DS и не блокирует функциональную приёмку DS-001.
 - База данных **не должна** содержать заранее созданные таблицы из будущих бизнес-модулей.
 
@@ -368,19 +368,21 @@ DS-001 **готов**, когда все пять функциональных �
 | Java base-package, HTTP-порты, выбор route `/` или `/system` | Разработчик фиксирует в README/PR | DS-001-01 / DS-001-04 |
 | Репозиторий npm/Maven и доступность скачивания зависимостей в корпоративной сети | Инфраструктура + разработчик | DS-001-01 |
 | Ключевой вопрос будущего Component UI: name == artifactId либо свободно редактируемое artifactId | Заказчик + архитектор | DS-004 (не относится к DS-001) |
-| Реализация encrypted-token storage и key rotation | Заказчик + разработчик | DS-002 |
+| Реализация encrypted-token storage и key rotation | Заказчик + разработчик | DS-005 |
 
 ## 13. План следующих этапов (не обязательства DS-001)
 
-- **DS-002:** Nexus 3 подключения (несколько серверов), ввод токена оператором и шифрование при сохранении, `Check Connection` (без авто-загрузки огромного перечня repositories).
-- **DS-003:** поиск Maven-артефактов и проверка их доступности и идентичности через `ArtifactSource` (Java-интерфейс); первая реализация — `NexusRepository`, использующая зарегистрированные в DS-002 репозитории (`nexus_repository`). Отдельная таблица `artifact_source` не создаётся.
+Номера DS-002 и DS-005 обменены 03.12.2026; фактический порядок приёмки определяет [Acceptance Roadmap](../ACCEPTANCE_ROADMAP.md), не числовой порядок DS.
+
+- **DS-002:** Environment Management — группы DEVELOPMENT/TESTING/PRODUCTION, Drag & Drop перестановка и перенос между группами с подтверждением, ручное добавление серверов, компонентные labels через реальный Registry.
+- **DS-003:** поиск Maven-артефактов и проверка их доступности и идентичности через `ArtifactSource` (Java-интерфейс); первая реализация — `NexusRepository`, использующая зарегистрированные в DS-005 репозитории (`nexus_repository`). Отдельная таблица `artifact_source` не создаётся.
 - **DS-004:** Component Registry, связи M:N с зарегистрированными `NexusRepository` и просмотр версий без выбора release версии.
-- **DS-005:** Environment Management — группы DEVELOPMENT/TESTING/PRODUCTION, Drag & Drop перестановка и перенос между группами с подтверждением, ручное добавление серверов, компонентные labels через реальный Registry.
+- **DS-005:** Nexus 3 подключения (несколько серверов), ввод токена оператором и шифрование при сохранении, `Check Connection` (без авто-загрузки огромного перечня repositories).
 - **DS-006:** Jenkins/Ansible controller/job/parameter integration.
 - **DS-007:** Release Management + immutable Manifest.
 - **DS-008:** реальное DEV/UAT Deployment Planning & Execution.
 
-**Отдельный контроль:** NEXT stage DS-002 можно начинать только после приёмки DS-001. Исключения/параллельные подготовительные работы не должны подменять критерии завершения DS-001.
+**Отдельный контроль:** NEXT stage A-01 (DS-002 Environment Management) можно начинать только после приёмки DS-001. Исключения/параллельные подготовительные работы не должны подменять критерии завершения DS-001.
 
 ---
 

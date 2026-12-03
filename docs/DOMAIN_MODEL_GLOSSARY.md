@@ -17,8 +17,8 @@
 
 | Domain name | PostgreSQL | Назначение | Связи / источник |
 |---|---|---|---|
-| NexusConnection | nexus_connection | Зарегистрированное подключение к Nexus, credentials, lifecycle и диагностика | 1:N с NexusRepository; DS-002 |
-| NexusRepository | nexus_repository | Зарегистрированный репозиторий SNAPSHOT либо RELEASE; независимая диагностика | N:1 NexusConnection; M:N Component; DS-002/003 |
+| NexusConnection | nexus_connection | Зарегистрированное подключение к Nexus, credentials, lifecycle и диагностика | 1:N с NexusRepository; DS-005 |
+| NexusRepository | nexus_repository | Зарегистрированный репозиторий SNAPSHOT либо RELEASE; независимая диагностика | N:1 NexusConnection; M:N Component; DS-005/003 |
 | ArtifactSource | нет | Java-интерфейс источника артефактов; NexusRepository — первая реализация | Не дублировать UUID, конфигурацию или credentials; DS-003 |
 
 Не создавать таблицу artifact_source. Сетевые операции — в сервисе, не в persistence entity. Credentials принадлежат NexusConnection.
@@ -36,7 +36,7 @@
 | ComponentInventoryHost | component_inventory_host | Привязка компонента в конкретном окружении к хосту inventory | ComponentEnvironmentConfig ↔ InventoryHost; точные ключи уточнить в DS-004/005 |
 | ExternalJobDefinition | external_job_definition | Переиспользуемое описание внешнего Jenkins/Ansible job | Не привязано непосредственно к Component/Environment; выбирается через ActionProfile |
 | ComponentDependency | component_dependency | Направленная техническая зависимость компонентов | Component → Component; DS-006.2 |
-| InventoryHost | inventory_host | Хост Ansible Inventory | Используется ComponentInventoryHost; физическую модель окружений уточнить |
+| InventoryHost | inventory_host | Хост Ansible Inventory | Используется ComponentInventoryHost; логическая связь с Environment M:N, физическую модель уточнить |
 | ExternalJobContractRevision | external_job_contract_revision | Ревизия контракта параметров внешнего job | N:1 ExternalJobDefinition; параметры/ветки и способ хранения уточнить |
 
 ComponentEnvironmentConfig и ActionProfile не являются синонимами: первый описывает настройки компонента в окружении, второй — конкретное действие и связь с внешним job.
@@ -68,14 +68,14 @@ DRAFT Execution не требует Manifest; READY Execution ссылается
 | ExecutionContractRevision | ExternalJobContractRevision | Соответствие по назначению в согласованном каталоге |
 | ComponentDeploymentTarget | ComponentInventoryHost | Согласованное переименование; связь через ComponentEnvironmentConfig |
 | Server | InventoryHost | Согласованное переименование; хост Ansible Inventory |
-| ArtifactSource (таблица/сущность Nexus) | NexusRepository | ArtifactSource остаётся интерфейсом; DS-002/003 |
+| ArtifactSource (таблица/сущность Nexus) | NexusRepository | ArtifactSource остаётся интерфейсом; DS-005/003 |
 | DeploymentTemplate | Не использовать как отдельный каталог собственных defaults | Handover: заменён моделью внешнего job и профиля действия |
 
-Server переименован в InventoryHost. EnvironmentServer не является автоматическим синонимом InventoryHost: отдельную физическую модель принадлежности хоста окружению уточнить в DS-005; планирование использует ComponentEnvironmentConfig и ComponentInventoryHost. ComponentArtifactSource из Handover — устаревшее имя связи с прежней моделью ArtifactSource; актуальная семантика Component ↔ NexusRepository M:N подтверждена, имя связующей таблицы не подтверждено. Не придумывать имя без согласования. Названия DeploymentController, ExecutionBranch, ExecutionParameterDefinition, ParameterOverride, ChangeRequestReference из Handover требуют сверки с новыми спецификациями; не считать утверждёнными физическими таблицами.
+Server переименован в InventoryHost. EnvironmentServer не является автоматическим синонимом InventoryHost: логическая связь InventoryHost ↔ Environment M:N согласована в DS-002 §3.1, отдельную физическую модель уточнить; планирование использует ComponentEnvironmentConfig и ComponentInventoryHost. ComponentArtifactSource из Handover — устаревшее имя связи с прежней моделью ArtifactSource; актуальная семантика Component ↔ NexusRepository M:N подтверждена, имя связующей таблицы не подтверждено. Не придумывать имя без согласования. Названия DeploymentController, ExecutionBranch, ExecutionParameterDefinition, ParameterOverride, ChangeRequestReference из Handover требуют сверки с новыми спецификациями; не считать утверждёнными физическими таблицами.
 
 ## 6. Открытые расхождения
 
-1. **InventoryHost / EnvironmentServer:** уточнить физическую структуру принадлежности хостов к Environment; переименование Server → InventoryHost и связь ComponentInventoryHost через ComponentEnvironmentConfig согласованы.
+1. **InventoryHost / EnvironmentServer:** логическая связь M:N согласована, уточнить физическую структуру принадлежности хостов к Environment; переименование Server → InventoryHost и связь ComponentInventoryHost через ComponentEnvironmentConfig согласованы.
 2. **Component ↔ NexusRepository:** согласована связь M:N, не найдено подтверждённое актуальное имя join table.
 3. **Физическая модель:** для объектов без утверждённого SQL-имени варианты в §3–4 являются предложением по конвенции, не готовыми миграциями. Не добавлять преждевременные таблицы будущих модулей.
 4. **DS-006:** согласованные переименования синхронизированы в Overview, 006.1, 006.2, 006.4 и 006.5 (02.12.2026).
@@ -88,10 +88,10 @@ Server переименован в InventoryHost. EnvironmentServer не явл�
 
 - Обсуждение модели и десяти названий 29.11.2026; подтверждение переименования ExecutionDefinition → ExternalJobDefinition.
 - [DS-001 Foundation](specifications/DS-001_Foundation_Technical_Spec_RU.md).
-- [DS-002 Nexus Connections](specifications/DS-002_Nexus_Connections_Technical_Spec_RU.md), §6.
+- [DS-005 Nexus Connections](specifications/DS-005_Nexus_Connections_Technical_Spec_RU.md), §6.
 - [DS-003 Artifact Sources](specifications/DS-003_Artifact_Sources_Technical_Spec_RU.md), редакция 02.12.2026.
 - [DS-006 Deployment Planning](specifications/DS-006_Deployment_Planning_Overview_RU.md), [DS-006.5 Execution Lifecycle](specifications/DS-006.5_Execution_Lifecycle_RU.md).
 - [DS-007 Deployment Execution](specifications/DS-007_Deployment_Execution_Decisions_RU.md).
 - Architecture Handover от 14.11.2026 — исторический контекст, не источник более новых утверждённых имён.
 
-DS-004 отдельного файла пока не имеет. [DS-005](specifications/DS-005_Environment_Management_RU.md) фиксирует частично согласованные требования к экрану Environments; физическая модель принадлежности хостов окружениям остаётся открытой. Дополнять глоссарий по мере согласования спецификаций; не превращать открытые вопросы в требования.
+DS-004 отдельного файла пока не имеет. [DS-002](specifications/DS-002_Environment_Management_RU.md) фиксирует частично согласованные требования к экрану Environments; логическая связь M:N согласована, физическая модель принадлежности хостов окружениям остаётся открытой. Дополнять глоссарий по мере согласования спецификаций; не превращать открытые вопросы в требования.
