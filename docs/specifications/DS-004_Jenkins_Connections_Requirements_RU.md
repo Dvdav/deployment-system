@@ -3,7 +3,7 @@
 **Статус:** PARTIAL — заключительный пакет и правила смены типа/восстановления согласованы (§3.1, §3.3); оставшиеся функциональные вопросы §3.2 открыты. Не является отметкой Ready for Implementation или Accepted.
 **Дата:** 04.12.2026.
 **Этап:** DS-004, после DS-003 Nexus.
-**Номер DS:** DS-004, утверждён владельцем 04.12.2026. Прежняя резервация Component Registry перенесена на DS-005.
+**Номер DS:** DS-004, утверждён владельцем 04.12.2026. Component Registry имеет актуальный номер DS-006.
 
 ## 1. Согласованный пакет требований (03.12.2026)
 
@@ -23,14 +23,14 @@
 
 ## 2. Существующие архитектурные решения (не новое согласование)
 
-Источники: Architecture Handover от 14.11.2026 §6.1–6.4 в непротиворечащей части; [Domain Model Glossary](../DOMAIN_MODEL_GLOSSARY.md) §3, §5; [DS-007.1](DS-007.1_Basic_Planning_RU.md); [Acceptance Roadmap](../ACCEPTANCE_ROADMAP.md).
+Источники: Architecture Handover от 14.11.2026 §6.1–6.4 в непротиворечащей части; [Domain Model Glossary](../DOMAIN_MODEL_GLOSSARY.md) §3, §5; [DS-008.1](DS-008.1_Basic_Planning_RU.md); [Acceptance Roadmap](../ACCEPTANCE_ROADMAP.md).
 
 - Jenkins Pipeline/Multibranch Pipeline — внешние определения выполнения, канонический источник объявленных параметров и defaults. Общий ExternalJobDefinition переиспользуется Jenkins и Ansible, без отдельного DS DeploymentTemplate для defaults; выбор через будущий ActionProfile (Component + Environment + Operation). Никакой автоматической маршрутизации engine/controller по группе окружения.
 - Multibranch: конкретная ветка фиксируется в ActionProfile (ранее DeploymentProfile), не выбирается свободно при запуске MVP. Ветка не является версией артефакта. Контракты разных веток могут различаться.
 - ExternalJobContractRevision (ранее ExecutionContractRevision) хранит исторический снимок объявленных параметров для определения/ветки: имя, тип, required/default/choices/описание, hash и время sync; новая ревизия только при изменении контракта. Не выдумывать отсутствующие в API defaults/metadata. Согласованные моменты синхронизации определены ниже; детали веток и хранения остаются открытыми.
 - В MVP два уровня effective values: явный override в ActionProfile, иначе доступный default внешнего job. Нет Shared Execution Values или глобальной иерархии overrides. Системно генерируемые параметры артефакта/целевого сервера нельзя произвольно перезаписывать, mapping уточняется отдельно.
 - Перед deployment проверять актуальность job/branch/контракта; не запускать по stale cache при невозможности проверки. Diff относительно принятой ревизии профиля; совместимые изменения требуют acknowledgment, несовместимые блокируют. Принятие ревизии отдельно по профилю, сохранение who/when/old/new и immutable snapshot при исполнении, без утечки секретов. Изменение Jenkinsfile без изменения объявленного контракта таким механизмом не обнаруживается.
-- DS-004 предоставляет каталог Jenkins и синхронизацию параметров. ActionProfile, overrides, принятие контрактов при deployment и реальное исполнение относятся к соответствующим последующим этапам (Component Environment Configuration, DS-007/008); не считать их реализованными в DS-004. Ansible — отдельный экран Ansible с общей моделью ExternalJobDefinition.
+- DS-004 предоставляет каталог Jenkins и синхронизацию параметров. ActionProfile, overrides, принятие контрактов при deployment и реальное исполнение относятся к соответствующим последующим этапам (Component Environment Configuration, DS-008/009); не считать их реализованными в DS-004. Ansible — отдельный экран [DS-005](DS-005_Ansible_Connections_Requirements_RU.md) с общей моделью ExternalJobDefinition.
 
 ## 3. Согласованные уточнения и открытые функциональные вопросы
 

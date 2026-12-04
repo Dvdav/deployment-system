@@ -32,7 +32,7 @@ DS — внутренняя корпоративная система для у�
 ### 1.2 Границы и ограничения
 
 - **В scope:** инженерная инфраструктура приложения, базовое системное API/страница, настоящая БД, документация запуска.
-- **Вне scope:** Nexus connect/token encryption/Artifact Sources (DS-003/006), Component Registry, Environment Management и DnD, Jenkins/Ansible в качестве *управляемых DS контроллеров*, Temporal, Releases, Deployments, роли/SSO, промышленное развертывание, полноценные security gates.
+- **Вне scope:** Nexus connect/token encryption/Artifact Sources (DS-003/007), Component Registry, Environment Management и DnD, Jenkins/Ansible в качестве *управляемых DS контроллеров*, Temporal, Releases, Deployments, роли/SSO, промышленное развертывание, полноценные security gates.
 - CI/CD самого продукта, автоматизированные тесты как инженерные задачи и общие правила приёмки вынесены в [Engineering Guidelines](../ENGINEERING_GUIDELINES.md). Jenkins CI не является функциональностью DS и не блокирует функциональную приёмку DS-001.
 - База данных **не должна** содержать заранее созданные таблицы из будущих бизнес-модулей.
 
@@ -367,7 +367,7 @@ DS-001 **готов**, когда все пять функциональных �
 | Конкретные поддерживаемые версии Spring Boot/MUI/PostgreSQL/Node/Playwright и base images | Разработчик + reviewer, с проверкой корпоративных ограничений | DS-001-01 / DS-001-05 |
 | Java base-package, HTTP-порты, выбор route `/` или `/system` | Разработчик фиксирует в README/PR | DS-001-01 / DS-001-04 |
 | Репозиторий npm/Maven и доступность скачивания зависимостей в корпоративной сети | Инфраструктура + разработчик | DS-001-01 |
-| Ключевой вопрос будущего Component UI: name == artifactId либо свободно редактируемое artifactId | Заказчик + архитектор | DS-005 (не относится к DS-001) |
+| Ключевой вопрос будущего Component UI: name == artifactId либо свободно редактируемое artifactId | Заказчик + архитектор | DS-006 (не относится к DS-001) |
 | Реализация encrypted-token storage и key rotation | Заказчик + разработчик | DS-003 |
 
 ## 13. План следующих этапов (не обязательства DS-001)
@@ -375,12 +375,13 @@ DS-001 **готов**, когда все пять функциональных �
 Историческая запись: номера DS-002 и DS-003 обменены 03.12.2026; фактический порядок приёмки определяет [Acceptance Roadmap](../ACCEPTANCE_ROADMAP.md), не числовой порядок DS.
 
 - **DS-002:** Environment Management — группы DEVELOPMENT/TESTING/PRODUCTION, Drag & Drop перестановка и перенос между группами с подтверждением, ручное добавление серверов, компонентные labels через реальный Registry.
-- **DS-006:** поиск Maven-артефактов и проверка их доступности и идентичности через `ArtifactSource` (Java-интерфейс); первая реализация — `NexusRepository`, использующая зарегистрированные в DS-003 репозитории (`nexus_repository`). Отдельная таблица `artifact_source` не создаётся.
-- **DS-005:** Component Registry, связи M:N с зарегистрированными `NexusRepository` и просмотр версий без выбора release версии.
+- **DS-007:** поиск Maven-артефактов и проверка их доступности и идентичности через `ArtifactSource` (Java-интерфейс); первая реализация — `NexusRepository`, использующая зарегистрированные в DS-003 репозитории (`nexus_repository`). Отдельная таблица `artifact_source` не создаётся.
+- **DS-006:** Component Registry, связи M:N с зарегистрированными `NexusRepository` и просмотр версий без выбора release версии.
 - **DS-003:** Nexus 3 подключения (несколько серверов), ввод токена оператором и шифрование при сохранении, `Check Connection` (без авто-загрузки огромного перечня repositories).
-- **DS-004:** Jenkins Connections, Job Registry и синхронизация параметров. Ansible — отдельный запланированный этап, номер DS не назначен.
+- **DS-004:** Jenkins Connections, Job Registry и синхронизация параметров. 
+- **DS-005:** Ansible Connections & Job Templates, отдельный запланированный этап.
 - Release Management + immutable Manifest — запланирован, отдельный номер DS не назначен.
-- **DS-007 / DS-008:** Deployment Planning & Execution (исторический roadmap уточнён по актуальному индексу; реальная DEV/UAT приёмка — по Acceptance Roadmap).
+- **DS-008 / DS-009:** Deployment Planning & Execution (исторический roadmap уточнён по актуальному индексу; реальная DEV/UAT приёмка — по Acceptance Roadmap).
 
 **Отдельный контроль:** NEXT stage DS-002 ( Environment Management) можно начинать только после приёмки DS-001. Исключения/параллельные подготовительные работы не должны подменять критерии завершения DS-001.
 
@@ -391,6 +392,6 @@ DS-001 **готов**, когда все пять функциональных �
 - **v1.2 — 29 ноября 2026:** CI/CD, автоматизированные тесты как инженерные задачи и общий протокол приёмки вынесены в Engineering Guidelines. Foundation содержит пять функциональных задач; реальный Jenkins build не является критерием функциональной готовности. Исторические ID сохранены.
 
 - **v1.1 — 19 ноября 2026:** синхронизированы согласованные требования DS-001 из Issues [#1](https://github.com/Dvdav/deployment-system/issues/1)–[#5](https://github.com/Dvdav/deployment-system/issues/5): техническая таблица V1, два health endpoint и timeout, минимальный desktop UI, общие данные двух режимов, Docker images/network/healthchecks/restart/logging и приёмка. Это изменение документации, не подтверждение реализации.
-- Issues #6 (DS-007 Planning) и #7 (DS-008 Execution) относятся к другим этапам и не подменяют задачи DS-001-06/07. Исторический roadmap раздела 13 требует отдельной синхронизации; 04.12.2026 ссылки приведены к текущим DS; порядок приёмки определяет Acceptance Roadmap.
+- Issues #6 (DS-008 Planning) и #7 (DS-009 Execution) относятся к другим этапам и не подменяют задачи DS-001-06/07. Исторический roadmap раздела 13 требует отдельной синхронизации; 04.12.2026 ссылки приведены к текущим DS; порядок приёмки определяет Acceptance Roadmap.
 
 **Резюме решения:** спецификация описывает только подготовку работающей инженерной основы. Никакой реализации, изменения существующей инфраструктуры, подключения к корпоративным системам или запуска Jenkins-сборок при подготовке этого документа не выполнялось.
