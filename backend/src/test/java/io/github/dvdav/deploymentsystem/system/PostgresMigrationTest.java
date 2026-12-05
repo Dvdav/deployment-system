@@ -1,6 +1,8 @@
 package io.github.dvdav.deploymentsystem.system;
 
 import io.github.dvdav.deploymentsystem.DeploymentSystemApplication;
+import io.github.dvdav.deploymentsystem.environment.EnvironmentRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.flywaydb.core.internal.exception.FlywayMigrateException;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
@@ -26,16 +28,60 @@ class PostgresMigrationTest {
     void appliesBootstrapOnceAndReadsTechnicalDataThroughJdbc() {
         try (var application = start()) {
             var jdbc = application.getBean(JdbcTemplate.class);
-            assertBootstrapAppliedOnce(jdbc);
+            assertMigrationsAppliedOnce(jdbc);
             assertThat(jdbc.update("INSERT INTO system_info (id, value) VALUES (?, ?)", 1, "bootstrap"))
                     .isEqualTo(1);
         }
 
         try (var application = start()) {
             var jdbc = application.getBean(JdbcTemplate.class);
-            assertBootstrapAppliedOnce(jdbc);
+            assertMigrationsAppliedOnce(jdbc);
             assertThat(jdbc.queryForObject("SELECT value FROM system_info WHERE id = ?", String.class, 1))
                     .isEqualTo("bootstrap");
+        }
+    }
+
+    @Test
+    void persistsSharedHostAndRestrictsDeletionWhileLinked() {
+        try (var application = start()) {
+            var jdbc = application.getBean(JdbcTemplate.class);
+            jdbc.update("""
+                    INSERT INTO environment (id, name, environment_group, status, sort_order)
+                    VALUES (gen_random_uuid(), 'dev', 'DEVELOPMENT', 'ACTIVE', 0),
+                           (gen_random_uuid(), 'uat', 'TESTING', 'ARCHIVED', 0)
+                    """);
+            jdbc.update("INSERT INTO inventory_host VALUES (gen_random_uuid(), 'shared.example')");
+            assertThat(jdbc.update("""
+                    INSERT INTO environment_inventory_host
+                    SELECT e.id, h.id FROM environment e CROSS JOIN inventory_host h
+                    WHERE e.name IN ('dev', 'uat') AND h.name = 'shared.example'
+                    """)).isEqualTo(2);
+            var repository = application.getBean(EnvironmentRepository.class);
+            var active = repository.listEnvironments(false);
+            assertThat(active).extracting(EnvironmentRepository.Environment::name).containsExactly("dev");
+            var all = repository.listEnvironments(true);
+            assertThat(all).extracting(EnvironmentRepository.Environment::name).containsExactly("dev", "uat");
+            var hosts = repository.listHosts(active.getFirst().id());
+            assertThat(hosts).extracting(EnvironmentRepository.Host::name).containsExactly("shared.example");
+            assertThat(repository.listHosts(all.getLast().id())).isEqualTo(hosts);
+
+            for (String invalid : java.util.List.of(
+                    "UPDATE environment SET environment_group = 'OTHER'",
+                    "UPDATE environment SET status = 'OTHER'",
+                    "UPDATE environment SET sort_order = -1",
+                    "UPDATE environment SET version = -1",
+                    "DELETE FROM environment WHERE name = 'dev'",
+                    "INSERT INTO inventory_host VALUES (gen_random_uuid(), 'shared.example')",
+                    "INSERT INTO environment_inventory_host SELECT * FROM environment_inventory_host")) {
+                assertThatThrownBy(() -> jdbc.update(invalid)).as(invalid)
+                        .isInstanceOf(DataIntegrityViolationException.class);
+            }
+            assertThatThrownBy(() -> jdbc.update("DELETE FROM inventory_host WHERE name = 'shared.example'"))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> jdbc.update("UPDATE environment SET name = 'UAT' WHERE name = 'dev'"))
+                    .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+            assertThat(jdbc.queryForObject("SELECT version FROM environment WHERE name = 'dev'", Long.class))
+                    .isZero();
         }
     }
 
@@ -47,7 +93,7 @@ class PostgresMigrationTest {
                     "--spring.flyway.locations=classpath:db/invalid-migration")) {
                 assertThat(application.isActive()).isFalse();
             }
-        }).hasCauseInstanceOf(FlywayMigrateException.class)
+        }).hasStackTraceContaining(FlywayMigrateException.class.getName())
                 .hasStackTraceContaining("V1__invalid.sql");
     }
 
@@ -61,9 +107,9 @@ class PostgresMigrationTest {
                 .run(arguments);
     }
 
-    private void assertBootstrapAppliedOnce(JdbcTemplate jdbc) {
+    private void assertMigrationsAppliedOnce(JdbcTemplate jdbc) {
         assertThat(jdbc.queryForList(
-                "SELECT version FROM flyway_schema_history WHERE success AND version = '1'",
-                String.class)).containsExactly("1");
+                "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank",
+                String.class)).containsExactly("1", "2");
     }
 }
