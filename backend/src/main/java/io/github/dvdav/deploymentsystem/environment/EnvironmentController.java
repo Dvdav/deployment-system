@@ -48,6 +48,11 @@ class EnvironmentController {
         return Response.from(writes.rename(id, request.name(), request.expectedVersion()));
     }
 
+    @org.springframework.web.bind.annotation.PutMapping("/order")
+    List<Response> reorder(@RequestBody EnvironmentWrites.OrderRequest request) {
+        return writes.reorder(request).stream().map(Response::from).toList();
+    }
+
     record Restore(String expectedVersion) {}
 
     @org.springframework.web.bind.annotation.DeleteMapping("/{id}")

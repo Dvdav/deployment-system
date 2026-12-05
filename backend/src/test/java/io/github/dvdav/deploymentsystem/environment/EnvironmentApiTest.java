@@ -52,6 +52,45 @@ class EnvironmentApiTest {
     }
 
     @Test
+    void reordersAtomicallyAcrossGroups() {
+        var first = UUID.randomUUID();
+        var last = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO environment VALUES (?, 'alpha', 'DEVELOPMENT', 'ACTIVE', 0, 0),
+                (?, 'beta', 'DEVELOPMENT', 'ACTIVE', 1, 0),
+                (gen_random_uuid(), 'prod', 'PRODUCTION', 'ACTIVE', 0, 5)
+                """, first, last);
+        var beta = new EnvironmentWrites.OrderItem(last, "0");
+        var alpha = new EnvironmentWrites.OrderItem(first, "0");
+        var dev = new EnvironmentWrites.GroupOrder(EnvironmentRepository.Group.DEVELOPMENT, java.util.List.of(beta));
+        var test = new EnvironmentWrites.GroupOrder(EnvironmentRepository.Group.TESTING, java.util.List.of(alpha));
+        var stale = new EnvironmentWrites.GroupOrder(test.environmentGroup(),
+                java.util.List.of(new EnvironmentWrites.OrderItem(first, "2")));
+        assertThat(order(dev, stale).get("code").asText()).isEqualTo("VERSION_CONFLICT");
+        assertThat(order(dev).get("code").asText()).isEqualTo("GROUP_MEMBERSHIP_CHANGED");
+        assertThat(order(dev, dev).get("code").asText()).isEqualTo("VALIDATION_ERROR");
+        assertThat(jdbc.queryForList("SELECT version FROM environment WHERE environment_group = 'DEVELOPMENT'",
+                Long.class)).containsExactly(0L, 0L);
+        var result = order(test, dev);
+        assertThat(result.size()).isEqualTo(2);
+        assertThat(result.get(0).get("id").asText()).isEqualTo(last.toString());
+        assertThat(result.get(1).get("environmentGroup").asText()).isEqualTo("TESTING");
+        for (var row : result) {
+            assertThat(row.get("sortOrder").asInt()).isZero();
+            assertThat(row.get("version").asText()).isEqualTo("1");
+        }
+        var unchanged = order(new EnvironmentWrites.GroupOrder(test.environmentGroup(),
+                java.util.List.of(new EnvironmentWrites.OrderItem(first, "1"))));
+        assertThat(unchanged.get(0).get("version").asText()).isEqualTo("1");
+    }
+
+    private JsonNode order(EnvironmentWrites.GroupOrder... groups) {
+        return http.exchange("/api/environments/order", org.springframework.http.HttpMethod.PUT,
+                new org.springframework.http.HttpEntity<>(new EnvironmentWrites.OrderRequest(java.util.List.of(groups))),
+                JsonNode.class).getBody();
+    }
+
+    @Test
     void archivesAndRestoresWithinOriginalGroupPreservingLinks() {
         var id = UUID.randomUUID();
         jdbc.update("""
