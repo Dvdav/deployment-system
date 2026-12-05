@@ -25,7 +25,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 @Testcontainers
-@SpringBootTest(webEnvironment = RANDOM_PORT)
+@SpringBootTest(webEnvironment = RANDOM_PORT, properties = {
+        "deployment.environment.transaction-timeout-seconds=3",
+        "deployment.environment.lock-timeout=2500ms"
+})
 class EnvironmentApiTest {
 
     @Container
@@ -145,6 +148,44 @@ class EnvironmentApiTest {
         assertThat(stale.body()).contains("VERSION_CONFLICT");
         assertThat(jdbc.queryForObject("SELECT version FROM environment WHERE name = 'Release QA'", Long.class))
                 .isEqualTo(1L);
+    }
+
+    @Test
+    void sharesTransactionDeadlineAcrossTwoGroupLocks() throws Exception {
+        var id = UUID.randomUUID();
+        jdbc.update("INSERT INTO environment VALUES (?, 'alpha', 'DEVELOPMENT', 'ACTIVE', 0, 0)", id);
+        var source = new EnvironmentWrites.GroupOrder(EnvironmentRepository.Group.DEVELOPMENT, java.util.List.of());
+        var target = new EnvironmentWrites.GroupOrder(EnvironmentRepository.Group.TESTING,
+                java.util.List.of(new EnvironmentWrites.OrderItem(id, "0")));
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+             var first = jdbc.getDataSource().getConnection();
+             var second = jdbc.getDataSource().getConnection();
+             var firstLock = first.createStatement();
+             var secondLock = second.createStatement()) {
+            first.setAutoCommit(false);
+            second.setAutoCommit(false);
+            firstLock.execute("SELECT pg_advisory_xact_lock(17491, 1)");
+            secondLock.execute("SELECT pg_advisory_xact_lock(17491, 2)");
+            try {
+                var response = executor.submit(() -> order(source, target));
+                org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(2)).until(() ->
+                        jdbc.queryForObject("""
+                                SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory'
+                                AND classid = 17491 AND objid = 1 AND NOT granted)
+                                """, Boolean.class));
+                Thread.sleep(1500);
+                first.rollback();
+                // A fresh 2.5s lock timeout here would miss this deadline.
+                var problem = response.get(2, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(problem.get("status").asInt()).isEqualTo(409);
+                assertThat(problem.get("code").asText()).isEqualTo("RESOURCE_BUSY");
+            } finally {
+                first.rollback();
+                second.rollback();
+            }
+        }
+        assertThat(jdbc.queryForObject("SELECT version FROM environment WHERE id = ?", Long.class, id)).isZero();
+        assertThat(order(source, target).get(0).get("environmentGroup").asText()).isEqualTo("TESTING");
     }
 
     @Test
