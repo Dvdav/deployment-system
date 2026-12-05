@@ -157,6 +157,53 @@ class EnvironmentWrites {
                 .filter(row -> groups.containsKey(row.environmentGroup())).toList();
     }
 
+    record Hosts(List<EnvironmentRepository.Host> hosts, String version) {}
+    record HostChange(EnvironmentRepository.Host host, String version, boolean added) {}
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Hosts hosts(UUID id) {
+        var environment = repository.findEnvironment(id).orElseThrow(EnvironmentController.EnvironmentMissing::new);
+        return new Hosts(repository.listHosts(id), Long.toString(environment.version()));
+    }
+
+    private EnvironmentRepository.Environment lockHostMembership(UUID id, String expectedVersion) {
+        configureTransaction();
+        var environment = lockEnvironment(id, parseVersion(expectedVersion));
+        if (environment.status() == EnvironmentRepository.Status.ARCHIVED) {
+            throw new Conflict("ENVIRONMENT_ARCHIVED", "Archived environments are read-only.", null);
+        }
+        return environment;
+    }
+
+    @Transactional(timeoutString = "${deployment.environment.transaction-timeout-seconds}")
+    public HostChange addHost(UUID id, String input, String expectedVersion) {
+        String name = HostName.normalize(input);
+        var environment = lockHostMembership(id, expectedVersion);
+        jdbc.update("INSERT INTO inventory_host VALUES (?, ?) ON CONFLICT (name) DO NOTHING", UUID.randomUUID(), name);
+        var hostId = jdbc.queryForObject("SELECT id FROM inventory_host WHERE name = ?", UUID.class, name);
+        boolean added = jdbc.update("INSERT INTO environment_inventory_host VALUES (?, ?) ON CONFLICT DO NOTHING",
+                id, hostId) == 1;
+        long version = added ? incrementVersion(id) : environment.version();
+        return new HostChange(new EnvironmentRepository.Host(hostId, name), Long.toString(version), added);
+    }
+
+    @Transactional(timeoutString = "${deployment.environment.transaction-timeout-seconds}")
+    public String unlink(UUID id, UUID hostId, String expectedVersion) {
+        lockHostMembership(id, expectedVersion);
+        if (jdbc.update("DELETE FROM environment_inventory_host WHERE environment_id = ? AND inventory_host_id = ?",
+                id, hostId) == 0) {
+            throw new MissingLink();
+        }
+        return Long.toString(incrementVersion(id));
+    }
+
+    static class MissingLink extends RuntimeException {}
+
+    private long incrementVersion(UUID id) {
+        return jdbc.queryForObject("UPDATE environment SET version = version + 1 WHERE id = ? RETURNING version",
+                Long.class, id);
+    }
+
     private void lockGroup(EnvironmentRepository.Group group) {
         limitLockWait((ConnectionHolder) TransactionSynchronizationManager.getResource(jdbc.getDataSource()));
         int key = switch (group) {

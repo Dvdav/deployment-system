@@ -1,0 +1,17 @@
+.environments h1 { font-size: 2rem; }
+.environment-columns { display:grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 1.5rem; }
+.environment-columns > * { border:1px solid #cbd6db; border-radius:8px; padding:1rem; }
+.environment-group { min-height:80px; border-bottom:1px solid #dfe5e8; padding:6px 0 12px; }
+.environment-columns h2 { font-size:1.05rem; color:#244253; }
+.environment-row,.host-row { display:flex; align-items:center; gap:8px; padding:6px; border-radius:4px; }
+.environment-row.selected { background:#e2eef5; }
+.environment-row.archived { color:#646e73; font-style:italic; }
+.row-name,.row-action { background:transparent; color:inherit; border:0; cursor:pointer; font:inherit; padding:5px; }
+.row-name { flex:1; text-align:left; }
+.row-action { opacity:0; }
+.environment-row:hover .row-action,.host-row:hover .row-action,.environment-row:focus-within .row-action,.host-row:focus-within .row-action { opacity:1; }
+.host-row { margin:6px 0; overflow-wrap:anywhere; }
+.host-row input { flex:1; min-width:20px; }
+.host-row.highlight { background:#fff0bf; }
+@media(max-width:700px) { .environment-columns { grid-template-columns:1fr; } }
+@media(hover:none) { .row-action {opacity:1;} }

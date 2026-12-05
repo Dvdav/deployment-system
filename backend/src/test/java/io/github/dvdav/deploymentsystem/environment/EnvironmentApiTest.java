@@ -55,6 +55,97 @@ class EnvironmentApiTest {
     }
 
     @Test
+    void checksCommittedAndDelayedOperationsWithoutReplayingWrites() {
+        var headers = new org.springframework.http.HttpHeaders();
+        UUID key = UUID.randomUUID();
+        headers.set("X-Operation-Id", key.toString());
+        var request = new org.springframework.http.HttpEntity<>(Map.of("name", "receipt"), headers);
+        var created = http.postForEntity("/api/environments", request, JsonNode.class);
+        assertThat(created.getStatusCode().value()).isEqualTo(201);
+        var receipt = http.postForObject("/api/environments/operations/" + key + "/resolve", null, JsonNode.class);
+        assertThat(receipt.get("response").asText()).contains(created.getBody().get("id").asText());
+        var late = UUID.randomUUID();
+        var absent = http.postForObject("/api/environments/operations/" + late + "/resolve", null, JsonNode.class);
+        assertThat(absent.get("status").asInt()).isZero();
+        headers.set("X-Operation-Id", late.toString());
+        var delayed = http.postForEntity("/api/environments",
+                new org.springframework.http.HttpEntity<>(Map.of("name", "late"), headers), JsonNode.class);
+        assertThat(delayed.getBody().get("code").asText()).isEqualTo("OPERATION_USED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM environment", Integer.class)).isOne();
+    }
+
+    @Test
+    void sharesCanonicalHostsAndChecksVersionBeforeDuplicateLink() throws Exception {
+        var a = UUID.randomUUID();
+        var b = UUID.randomUUID();
+        jdbc.update("INSERT INTO environment VALUES (?, 'a', 'TESTING','ACTIVE',0,0),(?, 'b','TESTING','ACTIVE',1,0)", a,b);
+        String url = "/api/environments/" + a + "/hosts";
+        String other = "/api/environments/" + b + "/hosts";
+        var body = Map.of("name", " HOST.example. ", "expectedVersion", "0");
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = pool.submit(() -> http.postForEntity(url, body, JsonNode.class));
+            var second = pool.submit(() -> http.postForEntity(other, body, JsonNode.class));
+            assertThat(first.get().getStatusCode().value()).isEqualTo(201);
+            assertThat(second.get().getStatusCode().value()).isEqualTo(201);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory_host", Integer.class)).isOne();
+        assertThat(http.postForObject(url, body, JsonNode.class).get("code").asText()).isEqualTo("VERSION_CONFLICT");
+        assertThat(http.postForObject(url, Map.of("name","new","expectedVersion","0"), JsonNode.class)
+                .get("code").asText()).isEqualTo("VERSION_CONFLICT");
+        var repeated = http.postForEntity(url, Map.of("name", "host.example", "expectedVersion", "1"), JsonNode.class);
+        assertThat(repeated.getStatusCode().value()).isEqualTo(200);
+        assertThat(repeated.getBody().get("version").asText()).isEqualTo("1");
+        var hosts = http.getForObject(url, JsonNode.class);
+        assertThat(hosts.at("/hosts/0/name").asText()).isEqualTo("host.example");
+        String unlink = url + "/" + hosts.at("/hosts/0/id").asText();
+        http.delete(unlink + "?expectedVersion=1");
+        var missing = http.exchange(unlink + "?expectedVersion=2", org.springframework.http.HttpMethod.DELETE,null,JsonNode.class);
+        assertThat(missing.getBody().get("code").asText()).isEqualTo("HOST_LINK_NOT_FOUND");
+        assertThat(http.getForObject(other, JsonNode.class).at("/hosts/0/name").asText()).isEqualTo("host.example");
+        jdbc.update("UPDATE environment SET status='ARCHIVED' WHERE id=?", a);
+        assertThat(http.postForObject(url,Map.of("name","new","expectedVersion","2"),JsonNode.class)
+                .get("code").asText()).isEqualTo("ENVIRONMENT_ARCHIVED");
+    }
+
+    @Test
+    void concurrentAddsToOneEnvironmentCommitOnceAndSnapshotsMatchVersions() throws Exception {
+        var id = UUID.randomUUID();
+        jdbc.update("INSERT INTO environment VALUES (?, 'shared', 'TESTING','ACTIVE',0,0)", id);
+        String url = "/api/environments/" + id + "/hosts";
+        var body = Map.of("name", "one", "expectedVersion", "0");
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var a = pool.submit(() -> http.postForEntity(url, body, JsonNode.class));
+            var b = pool.submit(() -> http.postForEntity(url, body, JsonNode.class));
+            assertThat(java.util.List.of(a.get().getStatusCode().value(), b.get().getStatusCode().value()))
+                    .containsExactlyInAnyOrder(201, 409);
+            var adding = pool.submit(() -> {
+                for (int version = 1; version <= 8; version++) {
+                    var add = http.postForEntity(url, Map.of("name", "host-" + version,
+                            "expectedVersion", Integer.toString(version)), JsonNode.class);
+                    assertThat(add.getStatusCode().value()).isEqualTo(201);
+                }
+            });
+            do {
+                var snapshot = http.getForObject(url, JsonNode.class);
+                assertThat(snapshot.get("hosts").size()).isEqualTo(snapshot.get("version").asInt());
+            } while (!adding.isDone());
+            adding.get();
+        }
+    }
+
+    @Test
+    void normalizesLiteralAddressesAndRejectsConnectionParameters() {
+        assertThat(HostName.normalize("2001:0DB8:0:0:0:0:0:1")).isEqualTo("2001:db8::1");
+        assertThat(HostName.normalize("127.0.0.1")).isEqualTo("127.0.0.1");
+        assertThat(HostName.normalize("LOCAL")).isEqualTo("local");
+        for (String invalid : java.util.List.of("127.01.0.1", "256.0.0.1", "host:22", "https://example.com",
+                "user@host", "10.1.1.1/24", "fe80::1%eth0", "a".repeat(64), "a..b", "[::1]")) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> HostName.normalize(invalid))
+                    .isInstanceOf(EnvironmentWrites.InvalidInput.class);
+        }
+    }
+
+    @Test
     void reordersAtomicallyAcrossGroups() {
         var first = UUID.randomUUID();
         var last = UUID.randomUUID();

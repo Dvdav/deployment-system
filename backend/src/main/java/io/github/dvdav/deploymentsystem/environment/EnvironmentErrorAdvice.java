@@ -11,6 +11,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice(assignableTypes = EnvironmentController.class)
 class EnvironmentErrorAdvice {
+    @ExceptionHandler(EnvironmentWrites.MissingLink.class)
+    ProblemDetail missingLink() {
+        return problem(HttpStatus.NOT_FOUND, "HOST_LINK_NOT_FOUND", "Host is not linked to this environment.");
+    }
+
     @ExceptionHandler(EnvironmentController.EnvironmentMissing.class)
     ProblemDetail missing() {
         return problem(HttpStatus.NOT_FOUND, "ENVIRONMENT_NOT_FOUND", "Environment not found.");
