@@ -11,6 +11,9 @@ import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.datasource.ConnectionHolder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -30,7 +33,7 @@ class EnvironmentWrites {
     @Transactional(timeoutString = "${deployment.environment.transaction-timeout-seconds}")
     public EnvironmentRepository.Environment create(String input) {
         String name = normalize(input);
-        configureLockTimeout();
+        configureTransaction();
         lockGroup(EnvironmentRepository.Group.DEVELOPMENT);
         var conflicts = jdbc.queryForList("SELECT id FROM environment WHERE lower(name) = lower(?) FOR UPDATE",
                 UUID.class, name);
@@ -54,7 +57,7 @@ class EnvironmentWrites {
     public EnvironmentRepository.Environment rename(UUID id, String input, String expectedVersion) {
         String name = normalize(input);
         long version = parseVersion(expectedVersion);
-        configureLockTimeout();
+        configureTransaction();
         var existing = lockEnvironment(id, version);
         if (existing.status() == EnvironmentRepository.Status.ARCHIVED) {
             throw new Conflict("ENVIRONMENT_ARCHIVED", "Archived environments are read-only.", null);
@@ -70,7 +73,7 @@ class EnvironmentWrites {
     public EnvironmentRepository.Environment changeStatus(UUID id, String expectedVersion,
                                                           EnvironmentRepository.Status target) {
         long version = parseVersion(expectedVersion);
-        configureLockTimeout();
+        configureTransaction();
         var group = repository.findEnvironment(id).orElseThrow(EnvironmentController.EnvironmentMissing::new)
                 .environmentGroup();
         lockGroup(group);
@@ -125,7 +128,7 @@ class EnvironmentWrites {
                 }
             }
         }
-        configureLockTimeout();
+        configureTransaction();
         groups.keySet().forEach(this::lockGroup);
         var versions = new HashMap<UUID, Long>();
         for (Group group : groups.keySet()) {
@@ -155,6 +158,7 @@ class EnvironmentWrites {
     }
 
     private void lockGroup(EnvironmentRepository.Group group) {
+        limitLockWait((ConnectionHolder) TransactionSynchronizationManager.getResource(jdbc.getDataSource()));
         int key = switch (group) {
             case DEVELOPMENT -> 1;
             case TESTING -> 2;
@@ -174,9 +178,22 @@ class EnvironmentWrites {
         return existing;
     }
 
-    private void configureLockTimeout() {
+    private void configureTransaction() {
+        var holder = (ConnectionHolder) TransactionSynchronizationManager.getResource(jdbc.getDataSource());
+        // Spring applies the remaining deadline to JDBC statements. Check it again before commit,
+        // including time spent mapping results after the last statement.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void beforeCommit(boolean readOnly) {
+                holder.getTimeToLiveInMillis();
+            }
+        });
+        limitLockWait(holder);
+    }
+
+    private void limitLockWait(ConnectionHolder holder) {
         jdbc.queryForObject("SELECT set_config('lock_timeout', ?, true)", String.class,
-                lockTimeout.toMillis() + "ms");
+                Math.max(1, Math.min(lockTimeout.toMillis(), holder.getTimeToLiveInMillis())) + "ms");
     }
 
     private static long parseVersion(String value) {

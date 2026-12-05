@@ -36,7 +36,8 @@ class EnvironmentErrorAdvice {
     }
 
     @ExceptionHandler({org.springframework.dao.CannotAcquireLockException.class,
-            org.springframework.transaction.TransactionTimedOutException.class})
+            org.springframework.transaction.TransactionTimedOutException.class,
+            org.springframework.dao.QueryTimeoutException.class})
     ProblemDetail busy() {
         return problem(HttpStatus.CONFLICT, "RESOURCE_BUSY", "Resource is busy. Please try again.");
     }
@@ -44,7 +45,7 @@ class EnvironmentErrorAdvice {
     @ExceptionHandler(org.springframework.jdbc.UncategorizedSQLException.class)
     ProblemDetail databaseError(org.springframework.jdbc.UncategorizedSQLException failure) {
         String state = failure.getSQLException().getSQLState();
-        if ("55P03".equals(state) || "40P01".equals(state)) {
+        if ("55P03".equals(state) || "40P01".equals(state) || "57014".equals(state)) {
             return busy();
         }
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Database operation failed.");
