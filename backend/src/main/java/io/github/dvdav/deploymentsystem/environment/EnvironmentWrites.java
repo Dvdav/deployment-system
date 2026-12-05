@@ -1,0 +1,155 @@
+package io.github.dvdav.deploymentsystem.environment;
+
+import java.time.Duration;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class EnvironmentWrites {
+    private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{Nd} _-]{1,15}");
+    private final JdbcTemplate jdbc;
+    private final EnvironmentRepository repository;
+    private final Duration lockTimeout;
+
+    EnvironmentWrites(JdbcTemplate jdbc, EnvironmentRepository repository,
+                      @Value("${deployment.environment.lock-timeout}") Duration lockTimeout) {
+        this.jdbc = jdbc;
+        this.repository = repository;
+        this.lockTimeout = lockTimeout;
+    }
+
+    @Transactional(timeoutString = "${deployment.environment.transaction-timeout-seconds}")
+    public EnvironmentRepository.Environment create(String input) {
+        String name = normalize(input);
+        configureLockTimeout();
+        lockGroup(EnvironmentRepository.Group.DEVELOPMENT);
+        var conflicts = jdbc.queryForList("SELECT id FROM environment WHERE lower(name) = lower(?) FOR UPDATE",
+                UUID.class, name);
+        if (!conflicts.isEmpty()) {
+            var existing = repository.findEnvironment(conflicts.getFirst()).orElseThrow();
+            if (existing.status() == EnvironmentRepository.Status.ARCHIVED) {
+                throw new Conflict("ENVIRONMENT_ARCHIVED", "An archived environment has this name.", existing);
+            }
+            throw new Conflict("ENVIRONMENT_NAME_EXISTS", "Environment name already exists.", null);
+        }
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO environment (id, name, environment_group, status, sort_order)
+                SELECT ?, ?, 'DEVELOPMENT', 'ACTIVE', count(*)
+                FROM environment WHERE environment_group = 'DEVELOPMENT' AND status = 'ACTIVE'
+                """, id, name);
+        return repository.findEnvironment(id).orElseThrow();
+    }
+
+    @Transactional(timeoutString = "${deployment.environment.transaction-timeout-seconds}")
+    public EnvironmentRepository.Environment rename(UUID id, String input, String expectedVersion) {
+        String name = normalize(input);
+        long version = parseVersion(expectedVersion);
+        configureLockTimeout();
+        var existing = lockEnvironment(id, version);
+        if (existing.status() == EnvironmentRepository.Status.ARCHIVED) {
+            throw new Conflict("ENVIRONMENT_ARCHIVED", "Archived environments are read-only.", null);
+        }
+        if (existing.name().equals(name)) {
+            return existing;
+        }
+        jdbc.update("UPDATE environment SET name = ?, version = version + 1 WHERE id = ?", name, id);
+        return repository.findEnvironment(id).orElseThrow();
+    }
+
+    @Transactional(timeoutString = "${deployment.environment.transaction-timeout-seconds}")
+    public EnvironmentRepository.Environment changeStatus(UUID id, String expectedVersion,
+                                                          EnvironmentRepository.Status target) {
+        long version = parseVersion(expectedVersion);
+        configureLockTimeout();
+        var group = repository.findEnvironment(id).orElseThrow(EnvironmentController.EnvironmentMissing::new)
+                .environmentGroup();
+        lockGroup(group);
+        var existing = lockEnvironment(id, version);
+        if (existing.environmentGroup() != group) {
+            throw new Conflict("VERSION_CONFLICT", "Environment group has changed.", null);
+        }
+        if (existing.status() == target) {
+            throw new Conflict("ENVIRONMENT_ALREADY_" + target, "Environment is already " + target + ".", null);
+        }
+        int position = existing.sortOrder();
+        if (target == EnvironmentRepository.Status.ARCHIVED) {
+            jdbc.update("""
+                    UPDATE environment SET sort_order = sort_order - 1, version = version + 1
+                    WHERE environment_group = ? AND status = 'ACTIVE' AND sort_order > ?
+                    """, group.name(), position);
+        } else {
+            position = jdbc.queryForObject("""
+                    SELECT count(*) FROM environment WHERE environment_group = ? AND status = 'ACTIVE'
+                    """, Integer.class, group.name());
+        }
+        jdbc.update("UPDATE environment SET status = ?, sort_order = ?, version = version + 1 WHERE id = ?",
+                target.name(), position, id);
+        return repository.findEnvironment(id).orElseThrow();
+    }
+
+    private void lockGroup(EnvironmentRepository.Group group) {
+        int key = switch (group) {
+            case DEVELOPMENT -> 1;
+            case TESTING -> 2;
+            case PRODUCTION -> 3;
+        };
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(17491, ?)", Object.class, key);
+    }
+
+    private EnvironmentRepository.Environment lockEnvironment(UUID id, long version) {
+        if (jdbc.queryForList("SELECT id FROM environment WHERE id = ? FOR UPDATE", UUID.class, id).isEmpty()) {
+            throw new EnvironmentController.EnvironmentMissing();
+        }
+        var existing = repository.findEnvironment(id).orElseThrow();
+        if (existing.version() != version) {
+            throw new Conflict("VERSION_CONFLICT", "Environment has changed.", null);
+        }
+        return existing;
+    }
+
+    private void configureLockTimeout() {
+        jdbc.queryForObject("SELECT set_config('lock_timeout', ?, true)", String.class,
+                lockTimeout.toMillis() + "ms");
+    }
+
+    private static long parseVersion(String value) {
+        try {
+            long version = Long.parseLong(value);
+            if (version >= 0) {
+                return version;
+            }
+        } catch (NumberFormatException ignored) {
+            // Report the same validation error for missing and out-of-range versions.
+        }
+        throw new InvalidInput("Expected a non-negative integer version.");
+    }
+
+    private static String normalize(String value) {
+        String name = value == null ? "" : value.strip();
+        if (!NAME.matcher(name).matches()) {
+            throw new InvalidInput("Use 1 to 15 letters, digits, spaces, hyphens or underscores.");
+        }
+        return name;
+    }
+
+    static class InvalidInput extends RuntimeException {
+        InvalidInput(String message) { super(message); }
+    }
+
+    static class Conflict extends RuntimeException {
+        final String code;
+        final EnvironmentRepository.Environment archived;
+
+        Conflict(String code, String message, EnvironmentRepository.Environment archived) {
+            super(message);
+            this.code = code;
+            this.archived = archived;
+        }
+    }
+}
