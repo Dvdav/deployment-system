@@ -16,6 +16,8 @@ it('applies custom appearance settings across mounts and resets to defaults', as
   const firstRender = render(<App />);
   await screen.findByRole('button', { name: 'Add Environment' });
   fireEvent.click(screen.getByRole('button', { name: 'Appearance' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Crimson' }));
+  expect(readAppearance()).toEqual(presets.Crimson);
   fireEvent.click(screen.getByRole('button', { name: 'Graphite' }));
   const accent = screen.getByLabelText<HTMLInputElement>('Accent and primary buttons');
   expect(accent.value).toBe(presets.Graphite.accent);

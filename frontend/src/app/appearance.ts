@@ -15,13 +15,17 @@ export type Appearance = Record<keyof typeof colorFields, string> & {
   primaryButton: 'contained' | 'outlined';
 };
 
-export const presets: Record<'Indigo' | 'Graphite' | 'Forest', Appearance> = {
+export const presets: Record<'Indigo' | 'Graphite' | 'Crimson' | 'Forest', Appearance> = {
   Indigo: {
     accent: '#4f46e5', background: '#f3f5fa', surface: '#ffffff', text: '#182238', navigation: '#151b2d',
     radius: 12, density: 'comfortable', primaryButton: 'contained',
   },
   Graphite: {
     accent: '#bdd0ff', background: '#151922', surface: '#202631', text: '#f2f5fc', navigation: '#10141b',
+    radius: 8, density: 'compact', primaryButton: 'contained',
+  },
+  Crimson: {
+    accent: '#ef5964', background: '#161719', surface: '#222326', text: '#f5f4f4', navigation: '#101113',
     radius: 8, density: 'compact', primaryButton: 'contained',
   },
   Forest: {
