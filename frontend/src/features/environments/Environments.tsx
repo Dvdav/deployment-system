@@ -140,10 +140,16 @@ export default function Environments() {
     if (draft.kind === 'create') void write('', 'POST', { name }, () => setDraft(null));
     if (draft.kind === 'rename' && current && current.id === draft.id)
       void write('/' + current.id, 'PATCH', { name, expectedVersion: current.version }, () => setDraft(null));
-    if (draft.kind === 'host' && hosts && current)
-      void write('/' + current.id + '/hosts', 'POST', { name, expectedVersion: hosts.version }, result => {
+    if (draft.kind === 'host' && hosts && current) {
+      const expectedVersion = Number(hosts.version);
+      if (!Number.isSafeInteger(expectedVersion)) {
+        setError('The host list version exceeds the supported integer range.');
+        return;
+      }
+      void write('/' + current.id + '/hosts', 'POST', { name, expectedVersion }, result => {
         setDraft(null); setSearch(''); setHighlight(result.host?.id ?? '');
       });
+    }
   }
   function editor(label: string) {
     return <TextField autoFocus size="small" fullWidth label={label} value={draft?.text ?? ''} disabled={disabled}

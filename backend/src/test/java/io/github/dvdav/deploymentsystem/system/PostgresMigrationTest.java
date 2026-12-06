@@ -1,6 +1,7 @@
 package io.github.dvdav.deploymentsystem.system;
 
 import io.github.dvdav.deploymentsystem.DeploymentSystemApplication;
+import io.github.dvdav.deploymentsystem.environment.Environment;
 import io.github.dvdav.deploymentsystem.environment.EnvironmentRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.flywaydb.core.internal.exception.FlywayMigrateException;
@@ -58,11 +59,11 @@ class PostgresMigrationTest {
                     """)).isEqualTo(2);
             var repository = application.getBean(EnvironmentRepository.class);
             var active = repository.listEnvironments(false);
-            assertThat(active).extracting(EnvironmentRepository.Environment::name).containsExactly("dev");
+            assertThat(active).extracting(Environment::name).containsExactly("dev");
             var all = repository.listEnvironments(true);
-            assertThat(all).extracting(EnvironmentRepository.Environment::name).containsExactly("dev", "uat");
+            assertThat(all).extracting(Environment::name).containsExactly("dev", "uat");
             var hosts = repository.listHosts(active.getFirst().id());
-            assertThat(hosts).extracting(EnvironmentRepository.Host::name).containsExactly("shared.example");
+            assertThat(hosts).extracting(Environment.Host::name).containsExactly("shared.example");
             assertThat(repository.listHosts(all.getLast().id())).isEqualTo(hosts);
 
             for (String invalid : java.util.List.of(

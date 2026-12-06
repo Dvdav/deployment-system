@@ -11,12 +11,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice(assignableTypes = EnvironmentController.class)
 class EnvironmentErrorAdvice {
-    @ExceptionHandler(EnvironmentWrites.MissingLink.class)
+    @ExceptionHandler(EnvironmentService.MissingLink.class)
     ProblemDetail missingLink() {
         return problem(HttpStatus.NOT_FOUND, "HOST_LINK_NOT_FOUND", "Host is not linked to this environment.");
     }
 
-    @ExceptionHandler(EnvironmentController.EnvironmentMissing.class)
+    @ExceptionHandler(EnvironmentService.EnvironmentMissing.class)
     ProblemDetail missing() {
         return problem(HttpStatus.NOT_FOUND, "ENVIRONMENT_NOT_FOUND", "Environment not found.");
     }
@@ -26,8 +26,8 @@ class EnvironmentErrorAdvice {
         return problem(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Invalid parameter " + failure.getName() + ".");
     }
 
-    @ExceptionHandler(EnvironmentWrites.Conflict.class)
-    ProblemDetail conflict(EnvironmentWrites.Conflict failure) {
+    @ExceptionHandler(EnvironmentService.Conflict.class)
+    ProblemDetail conflict(EnvironmentService.Conflict failure) {
         var result = problem(HttpStatus.CONFLICT, failure.code, failure.getMessage());
         if (failure.archived != null) {
             result.setProperty("archivedEnvironment", EnvironmentController.Response.from(failure.archived));
@@ -56,8 +56,8 @@ class EnvironmentErrorAdvice {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Database operation failed.");
     }
 
-    @ExceptionHandler(EnvironmentWrites.InvalidInput.class)
-    ProblemDetail invalid(EnvironmentWrites.InvalidInput failure) {
+    @ExceptionHandler(EnvironmentService.InvalidInput.class)
+    ProblemDetail invalid(EnvironmentService.InvalidInput failure) {
         return problem(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", failure.getMessage());
     }
 

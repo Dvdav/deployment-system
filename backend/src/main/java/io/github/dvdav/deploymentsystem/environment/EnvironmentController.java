@@ -18,76 +18,59 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/environments")
 class EnvironmentController {
-    private final EnvironmentRepository repository;
-
-    private final EnvironmentWrites writes;
+    private final EnvironmentService service;
 
     private final EnvironmentOperations operations;
 
-    EnvironmentController(EnvironmentRepository repository, EnvironmentWrites writes, EnvironmentOperations operations) {
-        this.repository = repository;
-        this.writes = writes;
+    EnvironmentController(EnvironmentService service, EnvironmentOperations operations) {
+        this.service = service;
         this.operations = operations;
     }
 
-    record Response(UUID id, String name, EnvironmentRepository.Group environmentGroup,
-                    EnvironmentRepository.Status status, int sortOrder, String version) {
-        static Response from(EnvironmentRepository.Environment row) {
-            return new Response(row.id(), row.name(), row.environmentGroup(), row.status(),
-                    row.sortOrder(), Long.toString(row.version()));
-        }
-    }
-
-    record Create(String name) {}
-    record Rename(String name, String expectedVersion) {}
-
     @PostMapping
     ResponseEntity<?> create(@RequestBody Create request) {
-        return operations.write(() -> ResponseEntity.status(201).body(Response.from(writes.create(request.name()))));
+        return operations.write(() -> ResponseEntity.status(201).body(Response.from(service.create(request.name()))));
     }
 
     @PatchMapping("/{id}")
     ResponseEntity<?> rename(@PathVariable UUID id, @RequestBody Rename request) {
-        return operations.write(() -> ResponseEntity.ok(Response.from(writes.rename(id, request.name(), request.expectedVersion()))));
+        return operations.write(() -> ResponseEntity.ok(Response.from(service.rename(id, request.name(), request.expectedVersion()))));
     }
 
     @PutMapping("/order")
-    ResponseEntity<?> reorder(@RequestBody EnvironmentWrites.OrderRequest request) {
-        return operations.write(() -> ResponseEntity.ok(writes.reorder(request).stream().map(Response::from).toList()));
+    ResponseEntity<?> reorder(@RequestBody EnvironmentService.OrderRequest request) {
+        return operations.write(() -> ResponseEntity.ok(service.reorder(request).stream().map(Response::from).toList()));
     }
-
-    record Restore(String expectedVersion) {}
-    record AddHost(String name, String expectedVersion) {}
 
     @DeleteMapping("/{id}")
     ResponseEntity<?> archive(@PathVariable UUID id, @RequestParam(required = false) String expectedVersion) {
-        return operations.write(() -> ResponseEntity.ok(Response.from(writes.changeStatus(id, expectedVersion, EnvironmentRepository.Status.ARCHIVED))));
+        return operations.write(() -> ResponseEntity.ok(Response.from(service.changeStatus(id, expectedVersion, Environment.Status.ARCHIVED))));
     }
 
     @PostMapping("/{id}/restore")
     ResponseEntity<?> restore(@PathVariable UUID id, @RequestBody Restore request) {
-        return operations.write(() -> ResponseEntity.ok(Response.from(writes.changeStatus(id, request.expectedVersion(), EnvironmentRepository.Status.ACTIVE))));
+        return operations.write(() -> ResponseEntity.ok(Response.from(service.changeStatus(id, request.expectedVersion(), Environment.Status.ACTIVE))));
     }
 
     @GetMapping
     List<Response> list(@RequestParam(defaultValue = "false") boolean includeArchived) {
-        return repository.listEnvironments(includeArchived).stream().map(Response::from).toList();
+        return service.listEnvironments(includeArchived).stream().map(Response::from).toList();
     }
 
     @GetMapping("/{id}")
     Response get(@PathVariable UUID id) {
-        return repository.findEnvironment(id).map(Response::from).orElseThrow(EnvironmentMissing::new);
+        return Response.from(service.getEnvironment(id));
     }
 
     @GetMapping("/{id}/hosts")
-    EnvironmentWrites.Hosts hosts(@PathVariable UUID id) {
-        return writes.hosts(id);
+    EnvironmentService.Hosts hosts(@PathVariable UUID id) {
+        return service.hosts(id);
     }
 
     @PostMapping("/{id}/hosts")
     ResponseEntity<?> addHost(@PathVariable UUID id, @RequestBody AddHost request) {
         return operations.write(() -> {
-            var result = writes.addHost(id, request.name(), request.expectedVersion());
+            var result = service.addHost(id, request.name(), request.expectedVersion());
             return ResponseEntity.status(result.added() ? 201 : 200).body(result);
         });
     }
@@ -95,13 +78,27 @@ class EnvironmentController {
     @DeleteMapping("/{id}/hosts/{hostId}")
     ResponseEntity<?> unlink(@PathVariable UUID id, @PathVariable UUID hostId,
                                          @RequestParam(required = false) String expectedVersion) {
-        return operations.write(() -> ResponseEntity.ok(java.util.Map.of("version", writes.unlink(id, hostId, expectedVersion))));
+        return operations.write(() -> ResponseEntity.ok(java.util.Map.of("version", service.unlink(id, hostId, expectedVersion))));
     }
 
     @PostMapping("/operations/{id}/resolve")
-    EnvironmentOperations.Receipt resolve(@PathVariable UUID id) {
+    OperationReceipt resolve(@PathVariable UUID id) {
         return operations.resolve(id);
     }
 
-    static class EnvironmentMissing extends RuntimeException {}
+    record Response(UUID id, String name, Environment.Group environmentGroup,
+                    Environment.Status status, int sortOrder, String version) {
+        static Response from(Environment row) {
+            return new Response(row.id(), row.name(), row.environmentGroup(), row.status(),
+                    row.sortOrder(), Long.toString(row.version()));
+        }
+    }
+
+    record Create(String name) {}
+
+    record Rename(String name, Long expectedVersion) {}
+
+    record Restore(String expectedVersion) {}
+
+    record AddHost(String name, Long expectedVersion) {}
 }

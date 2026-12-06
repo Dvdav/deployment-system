@@ -51,7 +51,7 @@ final class HostName {
                 + String.join(":", words.subList(start + longest, words.size()));
     }
 
-    private static EnvironmentWrites.InvalidInput invalid() {
-        return new EnvironmentWrites.InvalidInput("Enter a hostname, FQDN, IPv4 or IPv6 address.");
+    private static EnvironmentService.InvalidInput invalid() {
+        return new EnvironmentService.InvalidInput("Enter a hostname, FQDN, IPv4 or IPv6 address.");
     }
 }

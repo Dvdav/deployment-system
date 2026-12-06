@@ -81,7 +81,7 @@ class EnvironmentApiTest {
         jdbc.update("INSERT INTO environment VALUES (?, 'a', 'TESTING','ACTIVE',0,0),(?, 'b','TESTING','ACTIVE',1,0)", a,b);
         String url = "/api/environments/" + a + "/hosts";
         String other = "/api/environments/" + b + "/hosts";
-        var body = Map.of("name", " HOST.example. ", "expectedVersion", "0");
+        var body = Map.of("name", " HOST.example. ", "expectedVersion", 0);
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var first = pool.submit(() -> http.postForEntity(url, body, JsonNode.class));
             var second = pool.submit(() -> http.postForEntity(other, body, JsonNode.class));
@@ -90,9 +90,9 @@ class EnvironmentApiTest {
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory_host", Integer.class)).isOne();
         assertThat(http.postForObject(url, body, JsonNode.class).get("code").asText()).isEqualTo("VERSION_CONFLICT");
-        assertThat(http.postForObject(url, Map.of("name","new","expectedVersion","0"), JsonNode.class)
+        assertThat(http.postForObject(url, Map.of("name","new","expectedVersion",0), JsonNode.class)
                 .get("code").asText()).isEqualTo("VERSION_CONFLICT");
-        var repeated = http.postForEntity(url, Map.of("name", "host.example", "expectedVersion", "1"), JsonNode.class);
+        var repeated = http.postForEntity(url, Map.of("name", "host.example", "expectedVersion", 1), JsonNode.class);
         assertThat(repeated.getStatusCode().value()).isEqualTo(200);
         assertThat(repeated.getBody().get("version").asText()).isEqualTo("1");
         var hosts = http.getForObject(url, JsonNode.class);
@@ -103,7 +103,7 @@ class EnvironmentApiTest {
         assertThat(missing.getBody().get("code").asText()).isEqualTo("HOST_LINK_NOT_FOUND");
         assertThat(http.getForObject(other, JsonNode.class).at("/hosts/0/name").asText()).isEqualTo("host.example");
         jdbc.update("UPDATE environment SET status='ARCHIVED' WHERE id=?", a);
-        assertThat(http.postForObject(url,Map.of("name","new","expectedVersion","2"),JsonNode.class)
+        assertThat(http.postForObject(url,Map.of("name","new","expectedVersion",2),JsonNode.class)
                 .get("code").asText()).isEqualTo("ENVIRONMENT_ARCHIVED");
     }
 
@@ -112,7 +112,7 @@ class EnvironmentApiTest {
         var id = UUID.randomUUID();
         jdbc.update("INSERT INTO environment VALUES (?, 'shared', 'TESTING','ACTIVE',0,0)", id);
         String url = "/api/environments/" + id + "/hosts";
-        var body = Map.of("name", "one", "expectedVersion", "0");
+        var body = Map.of("name", "one", "expectedVersion", 0);
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var a = pool.submit(() -> http.postForEntity(url, body, JsonNode.class));
             var b = pool.submit(() -> http.postForEntity(url, body, JsonNode.class));
@@ -121,7 +121,7 @@ class EnvironmentApiTest {
             var adding = pool.submit(() -> {
                 for (int version = 1; version <= 8; version++) {
                     var add = http.postForEntity(url, Map.of("name", "host-" + version,
-                            "expectedVersion", Integer.toString(version)), JsonNode.class);
+                            "expectedVersion", version), JsonNode.class);
                     assertThat(add.getStatusCode().value()).isEqualTo(201);
                 }
             });
@@ -141,7 +141,7 @@ class EnvironmentApiTest {
         for (String invalid : java.util.List.of("127.01.0.1", "256.0.0.1", "host:22", "https://example.com",
                 "user@host", "10.1.1.1/24", "fe80::1%eth0", "a".repeat(64), "a..b", "[::1]")) {
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> HostName.normalize(invalid))
-                    .isInstanceOf(EnvironmentWrites.InvalidInput.class);
+                    .isInstanceOf(EnvironmentService.InvalidInput.class);
         }
     }
 
@@ -154,12 +154,12 @@ class EnvironmentApiTest {
                 (?, 'beta', 'DEVELOPMENT', 'ACTIVE', 1, 0),
                 (gen_random_uuid(), 'prod', 'PRODUCTION', 'ACTIVE', 0, 5)
                 """, first, last);
-        var beta = new EnvironmentWrites.OrderItem(last, "0");
-        var alpha = new EnvironmentWrites.OrderItem(first, "0");
-        var dev = new EnvironmentWrites.GroupOrder(EnvironmentRepository.Group.DEVELOPMENT, java.util.List.of(beta));
-        var test = new EnvironmentWrites.GroupOrder(EnvironmentRepository.Group.TESTING, java.util.List.of(alpha));
-        var stale = new EnvironmentWrites.GroupOrder(test.environmentGroup(),
-                java.util.List.of(new EnvironmentWrites.OrderItem(first, "2")));
+        var beta = new EnvironmentService.OrderItem(last, "0");
+        var alpha = new EnvironmentService.OrderItem(first, "0");
+        var dev = new EnvironmentService.GroupOrder(Environment.Group.DEVELOPMENT, java.util.List.of(beta));
+        var test = new EnvironmentService.GroupOrder(Environment.Group.TESTING, java.util.List.of(alpha));
+        var stale = new EnvironmentService.GroupOrder(test.environmentGroup(),
+                java.util.List.of(new EnvironmentService.OrderItem(first, "2")));
         assertThat(order(dev, stale).get("code").asText()).isEqualTo("VERSION_CONFLICT");
         assertThat(order(dev).get("code").asText()).isEqualTo("GROUP_MEMBERSHIP_CHANGED");
         assertThat(order(dev, dev).get("code").asText()).isEqualTo("VALIDATION_ERROR");
@@ -173,14 +173,14 @@ class EnvironmentApiTest {
             assertThat(row.get("sortOrder").asInt()).isZero();
             assertThat(row.get("version").asText()).isEqualTo("1");
         }
-        var unchanged = order(new EnvironmentWrites.GroupOrder(test.environmentGroup(),
-                java.util.List.of(new EnvironmentWrites.OrderItem(first, "1"))));
+        var unchanged = order(new EnvironmentService.GroupOrder(test.environmentGroup(),
+                java.util.List.of(new EnvironmentService.OrderItem(first, "1"))));
         assertThat(unchanged.get(0).get("version").asText()).isEqualTo("1");
     }
 
-    private JsonNode order(EnvironmentWrites.GroupOrder... groups) {
+    private JsonNode order(EnvironmentService.GroupOrder... groups) {
         return http.exchange("/api/environments/order", org.springframework.http.HttpMethod.PUT,
-                new org.springframework.http.HttpEntity<>(new EnvironmentWrites.OrderRequest(java.util.List.of(groups))),
+                new org.springframework.http.HttpEntity<>(new EnvironmentService.OrderRequest(java.util.List.of(groups))),
                 JsonNode.class).getBody();
     }
 
@@ -230,8 +230,14 @@ class EnvironmentApiTest {
         var patch = HttpRequest.newBuilder(URI.create(http.getRootUri() + "/api/environments/" + row.get("id").asText()))
                 .header("Content-Type", "application/json")
                 .method("PATCH", HttpRequest.BodyPublishers.ofString("""
-                        {"name":"Release QA","expectedVersion":"0"}""")).build();
+                        {"name":"Release QA","expectedVersion":0}""")).build();
         var client = HttpClient.newHttpClient();
+        for (String invalid : java.util.List.of("null", "-1", "0.5", "9223372036854775808")) {
+            var invalidPatch = HttpRequest.newBuilder(patch.uri()).header("Content-Type", "application/json")
+                    .method("PATCH", HttpRequest.BodyPublishers.ofString(
+                            "{\"name\":\"Release QA\",\"expectedVersion\":" + invalid + "}")).build();
+            assertThat(client.send(invalidPatch, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(400);
+        }
         var renamed = client.send(patch, HttpResponse.BodyHandlers.ofString());
         assertThat(renamed.statusCode()).isEqualTo(200);
         var stale = client.send(patch, HttpResponse.BodyHandlers.ofString());
@@ -245,9 +251,9 @@ class EnvironmentApiTest {
     void sharesTransactionDeadlineAcrossTwoGroupLocks() throws Exception {
         var id = UUID.randomUUID();
         jdbc.update("INSERT INTO environment VALUES (?, 'alpha', 'DEVELOPMENT', 'ACTIVE', 0, 0)", id);
-        var source = new EnvironmentWrites.GroupOrder(EnvironmentRepository.Group.DEVELOPMENT, java.util.List.of());
-        var target = new EnvironmentWrites.GroupOrder(EnvironmentRepository.Group.TESTING,
-                java.util.List.of(new EnvironmentWrites.OrderItem(id, "0")));
+        var source = new EnvironmentService.GroupOrder(Environment.Group.DEVELOPMENT, java.util.List.of());
+        var target = new EnvironmentService.GroupOrder(Environment.Group.TESTING,
+                java.util.List.of(new EnvironmentService.OrderItem(id, "0")));
         try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
              var first = jdbc.getDataSource().getConnection();
              var second = jdbc.getDataSource().getConnection();
