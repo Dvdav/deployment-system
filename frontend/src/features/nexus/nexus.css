@@ -1,0 +1,87 @@
+.nexus-columns {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.9fr) minmax(0, 2fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.nexus-columns > * {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  padding: var(--app-panel-space);
+}
+
+.nexus .nexus-row {
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--app-radius);
+  gap: 0.35rem;
+  min-height: var(--app-row-height);
+}
+
+.nexus .nexus-row:hover {
+  background: var(--app-hover);
+}
+
+.nexus .nexus-row.selected,
+.nexus .nexus-row.highlight {
+  background: var(--app-selected);
+  border-inline-start-color: var(--app-accent);
+}
+
+.nexus .nexus-row.archived {
+  color: var(--app-secondary-text);
+  font-style: italic;
+}
+
+.nexus .nexus-row-label,
+.nexus .nexus-repository-name {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.nexus .nexus-row-action {
+  opacity: 0;
+  margin-inline-end: 0.25rem;
+}
+
+.nexus-row:hover .nexus-row-action,
+.nexus-row:focus-within .nexus-row-action {
+  opacity: 1;
+}
+
+.nexus-trash {
+  display: block;
+  width: 10px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 2px 2px;
+  position: relative;
+  margin: 3px;
+}
+
+.nexus-trash::before {
+  content: '';
+  position: absolute;
+  height: 1.5px;
+  width: 12px;
+  background: currentColor;
+  top: -3px;
+  left: -2.5px;
+}
+
+@media (max-width: 760px) {
+  .nexus-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (hover: none) {
+  .nexus .nexus-row-action {
+    opacity: 1;
+  }
+}

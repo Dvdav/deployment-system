@@ -172,3 +172,7 @@ Playwright создаёт отдельные Docker Compose проекты и в
 Клиент передаёт версию десятичной строкой и присваивает каждой записи UUID в заголовке `X-Operation-Id`. Миграция V3 добавляет техническую таблицу результатов операций. Запись результата и изменение данных фиксируются одной транзакцией. При потере ответа клиент вызывает `POST /api/environments/operations/{id}/resolve`. Если запрос ещё в пути, проверка может первой занять идентификатор и предотвратить запоздалое изменение. Если проверка временно недоступна, кнопка Check result повторяет только проверку. Результаты сохраняются без автоматической очистки.
 
 Проверка ограничений по активному deployment и зависимым компонентам относится к интеграции с соответствующими модулями. Административный аудит отложен по DS-002 §4.2.
+
+## Nexus connections
+
+Open **Nexus connections** to register Nexus 3 connections and repositories, replace a User Token, or run a check from a status indicator. See [DS-003 setup and verification](docs/NEXUS_CONNECTIONS.md) for key configuration, Docker and Hybrid startup, CLI rotation and the acceptance checklist.

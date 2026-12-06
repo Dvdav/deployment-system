@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, CircularProgress, FormControlLabel, Skeleton, TextField } from '@mui/material';
 import { api, Environment, Group, groupName, groups, Host, Hosts, orderPayload, Problem } from './api';
 import './environments.css';
+import { useLeaveWarning } from '../../shared/ui/useLeaveWarning';
 
 type Draft = { kind: 'create'; text: string } | { kind: 'rename' | 'host'; id: string; text: string };
 type Result = Partial<Environment> & { host?: Host };
@@ -99,15 +100,7 @@ export default function Environments({ primaryButton = 'contained' }: { primaryB
     const timer = setTimeout(() => setHighlight(''), 2400);
     return () => clearTimeout(timer);
   }, [highlight, hosts]);
-  useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => {
-      if (draft || disabled) {
-        event.preventDefault();
-      }
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [draft, disabled]);
+  useLeaveWarning(!!draft || disabled);
 
   function leave() {
     if (disabled || (draft && !window.confirm('Discard your unfinished edit?'))) {

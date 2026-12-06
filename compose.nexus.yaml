@@ -1,0 +1,12 @@
+services:
+  backend:
+    environment:
+      DS_ENCRYPTION_KEYS_FILE: /run/ds-secrets/encryption-keys.yaml
+      DS_SECURITY_NEXUS_ALLOWED_HOSTS: ${DS_SECURITY_NEXUS_ALLOWED_HOSTS:-}
+    volumes:
+      - type: bind
+        source: ${DS_ENCRYPTION_KEYS_FILE:?Set DS_ENCRYPTION_KEYS_FILE to the absolute path of your protected YAML file}
+        target: /run/ds-secrets/encryption-keys.yaml
+        read_only: true
+        bind:
+          create_host_path: false

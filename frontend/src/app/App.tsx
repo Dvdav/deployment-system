@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
-import { AppBar, Box, Button, Container, CssBaseline, Toolbar, Typography } from '@mui/material';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { AppBar, Box, Button, Container, CssBaseline, Skeleton, Toolbar, Typography } from '@mui/material';
 import { alpha, ThemeProvider } from '@mui/material/styles';
 import Environments from '../features/environments/Environments';
 import SystemStatus from '../features/system/SystemStatus';
 import AppearanceSettings from './AppearanceSettings';
 import { type Appearance, foregroundFor, makeTheme, readAppearance, saveAppearance } from './appearance';
+
+const NexusConnections = lazy(() => import('../features/nexus/NexusConnections'));
 
 export default function App() {
   const [appearance, setAppearance] = useState(readAppearance);
@@ -29,7 +31,7 @@ export default function App() {
               Deployment System
             </Typography>
             <Box component="nav" aria-label="Main navigation" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-              {[['/', 'System status'], ['/environments', 'Environments']].map(([href, label]) => (
+              {[['/', 'System status'], ['/environments', 'Environments'], ['/nexus-connections', 'Nexus connections']].map(([href, label]) => (
                 <Button key={href} href={href} aria-current={path === href ? 'page' : undefined}
                   sx={{ color: 'inherit', bgcolor: path === href ? alpha(navigationText, 0.14) : 'transparent',
                     '&:hover': { bgcolor: alpha(navigationText, 0.2) } }}>
@@ -45,9 +47,12 @@ export default function App() {
           </Toolbar>
         </Container>
       </AppBar>
-      <Container component="main" maxWidth={path === '/environments' ? 'lg' : 'sm'} sx={{ py: { xs: 3, sm: 5 } }}>
+      <Container component="main" maxWidth={path === '/' ? 'sm' : 'lg'} sx={{ py: { xs: 3, sm: 5 } }}>
         {path === '/' ? <SystemStatus primaryButton={appearance.primaryButton} />
           : path === '/environments' ? <Environments primaryButton={appearance.primaryButton} />
+          : path === '/nexus-connections' ? <Suspense fallback={<Skeleton variant="rounded" height={130} aria-label="Loading Nexus connections" />}>
+            <NexusConnections primaryButton={appearance.primaryButton} />
+          </Suspense>
           : <Typography>Page not found</Typography>}
       </Container>
       <AppearanceSettings value={appearance} saved={saved} open={settingsOpen}
