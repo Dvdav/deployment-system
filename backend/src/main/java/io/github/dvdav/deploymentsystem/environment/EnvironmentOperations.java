@@ -36,22 +36,13 @@ class EnvironmentOperations {
         if (key == null) {
             return action.get();
         }
-        UUID id;
-        try {
-            id = UUID.fromString(key);
-        } catch (IllegalArgumentException ex) {
-            throw new EnvironmentService.InvalidInput("Invalid operation ID.");
-        }
+        UUID id = parseOperationId(key);
         return transaction.execute(tx -> {
             if (!repository.reserveOperation(id)) {
                 throw new EnvironmentService.Conflict("OPERATION_USED", "Check the operation result.", null);
             }
             var result = action.get();
-            try {
-                repository.saveOperationResult(id, result.getStatusCode().value(), json.writeValueAsString(result.getBody()));
-            } catch (JsonProcessingException ex) {
-                throw new IllegalStateException("Could not record operation result.", ex);
-            }
+            saveOperationResult(id, result);
             return result;
         });
     }
@@ -63,5 +54,21 @@ class EnvironmentOperations {
             repository.reserveOperation(id);
             return repository.findOperationResult(id);
         });
+    }
+
+    private static UUID parseOperationId(String key) {
+        try {
+            return UUID.fromString(key);
+        } catch (IllegalArgumentException ex) {
+            throw new EnvironmentService.InvalidInput("Invalid operation ID.");
+        }
+    }
+
+    private void saveOperationResult(UUID id, ResponseEntity<?> result) {
+        try {
+            repository.saveOperationResult(id, result.getStatusCode().value(), json.writeValueAsString(result.getBody()));
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Could not record operation result.", ex);
+        }
     }
 }

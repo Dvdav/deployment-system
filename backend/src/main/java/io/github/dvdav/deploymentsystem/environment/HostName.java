@@ -12,16 +12,7 @@ final class HostName {
             throw invalid();
         }
         if (name.contains(":")) {
-            if (!name.matches("[a-f0-9:.]+")) {
-                throw invalid();
-            }
-            try {
-                // A colon is mandatory above. This parser accepts literals only, with no DNS lookup.
-                InetAddress address = InetAddress.getByName(name);
-                return address instanceof Inet6Address ? formatIpv6(address.getAddress()) : "::ffff:" + address.getHostAddress();
-            } catch (java.net.UnknownHostException ex) {
-                throw invalid();
-            }
+            return normalizeIpv6(name);
         }
         if (name.matches("[0-9.]+") && name.contains(".")) {
             var octets = name.split("\\.", -1);
@@ -44,6 +35,19 @@ final class HostName {
             }
         }
         return name;
+    }
+
+    private static String normalizeIpv6(String name) {
+        try {
+            if (!name.contains(":") || !name.matches("[a-f0-9:.]+")) {
+                throw invalid();
+            }
+            // The required colon restricts this call to literal parsing and prevents DNS lookup.
+            InetAddress address = InetAddress.getByName(name);
+            return address instanceof Inet6Address ? formatIpv6(address.getAddress()) : "::ffff:" + address.getHostAddress();
+        } catch (java.net.UnknownHostException ex) {
+            throw invalid();
+        }
     }
 
     private static String formatIpv6(byte[] bytes) {

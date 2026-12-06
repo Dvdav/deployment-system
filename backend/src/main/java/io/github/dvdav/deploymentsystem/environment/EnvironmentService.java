@@ -49,11 +49,9 @@ class EnvironmentService {
     @Transactional(timeoutString = "${deployment.environment.transaction-timeout-seconds}")
     public Environment rename(UUID id, String input, Long expectedVersion) {
         String name = normalize(input);
-        if (expectedVersion == null || expectedVersion < 0) {
-            throw new InvalidInput("Expected a non-negative integer version.");
-        }
+        long version = requireExpectedVersion(expectedVersion);
         repository.configureTransaction();
-        var existing = lockEnvironment(id, expectedVersion);
+        var existing = lockEnvironment(id, version);
         if (existing.status() == Environment.Status.ARCHIVED) {
             throw new Conflict("ENVIRONMENT_ARCHIVED", "Archived environments are read-only.", null);
         }
@@ -146,10 +144,8 @@ class EnvironmentService {
     @Transactional(timeoutString = "${deployment.environment.transaction-timeout-seconds}")
     public HostChange addHost(UUID id, String input, Long expectedVersion) {
         String name = HostName.normalize(input);
-        if (expectedVersion == null || expectedVersion < 0) {
-            throw new InvalidInput("Expected a non-negative integer version.");
-        }
-        var environment = lockHostMembership(id, expectedVersion);
+        long validatedVersion = requireExpectedVersion(expectedVersion);
+        var environment = lockHostMembership(id, validatedVersion);
         UUID hostId = repository.findOrCreateHost(name);
         boolean added = repository.linkHost(id, hostId);
         long version = added ? repository.incrementVersion(id) : environment.version();
@@ -175,14 +171,21 @@ class EnvironmentService {
 
     private static long parseVersion(String value) {
         try {
-            long version = Long.parseLong(value);
-            if (version >= 0) {
-                return version;
-            }
-        } catch (NumberFormatException ignored) {
-            // Report the same validation error for missing and out-of-range versions.
+            return requireExpectedVersion(Long.parseLong(value));
+        } catch (NumberFormatException ex) {
+            throw invalidVersion();
         }
-        throw new InvalidInput("Expected a non-negative integer version.");
+    }
+
+    private static long requireExpectedVersion(Long version) {
+        if (version == null || version < 0) {
+            throw invalidVersion();
+        }
+        return version;
+    }
+
+    private static InvalidInput invalidVersion() {
+        return new InvalidInput("Expected a non-negative integer version.");
     }
 
     private static String normalize(String value) {
