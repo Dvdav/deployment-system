@@ -33,7 +33,9 @@ class EnvironmentOperations {
 
     <T> ResponseEntity<T> write(Supplier<ResponseEntity<T>> action) {
         String key = request.getObject().getHeader("X-Operation-Id");
-        if (key == null) return action.get();
+        if (key == null) {
+            return action.get();
+        }
         UUID id;
         try {
             id = UUID.fromString(key);
@@ -41,7 +43,9 @@ class EnvironmentOperations {
             throw new EnvironmentService.InvalidInput("Invalid operation ID.");
         }
         return transaction.execute(tx -> {
-            if (!repository.reserveOperation(id)) throw new EnvironmentService.Conflict("OPERATION_USED", "Check the operation result.", null);
+            if (!repository.reserveOperation(id)) {
+                throw new EnvironmentService.Conflict("OPERATION_USED", "Check the operation result.", null);
+            }
             var result = action.get();
             try {
                 repository.saveOperationResult(id, result.getStatusCode().value(), json.writeValueAsString(result.getBody()));

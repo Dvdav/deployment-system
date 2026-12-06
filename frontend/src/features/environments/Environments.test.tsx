@@ -11,8 +11,12 @@ afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); vi.r
 it('ignores a late response from the previously selected environment', async () => {
   let finish!: (value: Response) => void;
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url.endsWith('includeArchived=true')) return response([first, second]);
-    if (url.endsWith('/a/hosts')) return new Promise<Response>(resolve => { finish = resolve; });
+    if (url.endsWith('includeArchived=true')) {
+      return response([first, second]);
+    }
+    if (url.endsWith('/a/hosts')) {
+      return new Promise<Response>(resolve => { finish = resolve; });
+    }
     return response({version:'0', hosts:[{id:'current',name:'current-host'}]});
   }));
   render(<Environments/>);
@@ -28,10 +32,15 @@ it('blocks repeat writes while resolution is offline and retains the draft after
   let writes = 0;
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url.includes('/operations/')) {
-      if (++probes === 1) throw new Error('offline');
+      if (++probes === 1) {
+        throw new Error('offline');
+      }
       return response({status:0,response:''});
     }
-    if (init.method === 'POST') { writes++; throw new Error('connection lost'); }
+    if (init.method === 'POST') {
+      writes++;
+      throw new Error('connection lost');
+    }
     return response([]);
   }));
   render(<Environments/>);

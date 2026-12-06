@@ -45,7 +45,9 @@ export default function Environments() {
     const token = ++sequence.current;
     try {
       const list = await api<Environment[]>('?includeArchived=true');
-      if (sequence.current !== token) return;
+      if (sequence.current !== token) {
+        return;
+      }
       setRows(list);
       select(old => {
         const candidate = preferred ?? old;
@@ -55,14 +57,18 @@ export default function Environments() {
       listStatus('');
       refreshHosts(n => n + 1);
     } catch (e) {
-      if (sequence.current === token) listStatus(String(e));
+      if (sequence.current === token) {
+        listStatus(String(e));
+      }
     }
   }
 
   useEffect(() => {
     void load();
     const id = sessionStorage.getItem(operationKey);
-    if (id) setPending({ id, done: () => setDraft(null) });
+    if (id) {
+      setPending({ id, done: () => setDraft(null) });
+    }
     return () => { sequence.current++; };
   }, []);
 
@@ -70,40 +76,64 @@ export default function Environments() {
     let live = true;
     setSnapshot(null);
     setHostError('');
-    if (selected) api<Hosts>('/' + selected + '/hosts').then(value => {
-      if (live) setSnapshot({ ...value, id: selected });
-    }).catch(e => { if (live) setHostError(String(e)); });
+    if (selected) {
+      api<Hosts>('/' + selected + '/hosts').then(value => {
+        if (live) {
+          setSnapshot({ ...value, id: selected });
+        }
+      }).catch(e => {
+        if (live) {
+          setHostError(String(e));
+        }
+      });
+    }
     return () => { live = false; };
   }, [selected, revision]);
 
   useEffect(() => { setSearch(''); setHighlight(''); }, [selected]);
   useEffect(() => {
-    if (!highlight || !hosts) return;
+    if (!highlight || !hosts) {
+      return;
+    }
     document.getElementById('host-' + highlight)?.scrollIntoView({ block: 'nearest' });
     const timer = setTimeout(() => setHighlight(''), 2400);
     return () => clearTimeout(timer);
   }, [highlight, hosts]);
   useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => { if (draft || disabled) event.preventDefault(); };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (draft || disabled) {
+        event.preventDefault();
+      }
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [draft, disabled]);
 
   function leave() {
-    if (disabled || (draft && !window.confirm('Discard your unfinished edit?'))) return false;
+    if (disabled || (draft && !window.confirm('Discard your unfinished edit?'))) {
+      return false;
+    }
     setDraft(null); setError(''); return true;
   }
   function begin(value: Draft) {
-    if (!leave()) return;
-    if (value.kind === 'host') setSearch('');
+    if (!leave()) {
+      return;
+    }
+    if (value.kind === 'host') {
+      setSearch('');
+    }
     setDraft(value);
   }
   async function resolve(operation: Pending) {
     try {
       const receipt = await api<{ status: number; response: string }>('/operations/' + operation.id + '/resolve', 'POST');
       const result = receipt.status ? JSON.parse(receipt.response) as Result : undefined;
-      if (result) { operation.done(result); setError(''); }
-      else setError('Change was not saved. You can try again.');
+      if (result) {
+        operation.done(result);
+        setError('');
+      } else {
+        setError('Change was not saved. You can try again.');
+      }
       setPending(null); sessionStorage.removeItem(operationKey);
       await load(result?.status === 'ARCHIVED' ? undefined : result?.id);
     } catch {
@@ -112,7 +142,9 @@ export default function Environments() {
     }
   }
   async function write(path: string, method: string, body: unknown, done: (result: Result) => void) {
-    if (locked.current || pending) return;
+    if (locked.current || pending) {
+      return;
+    }
     locked.current = true; setBusy(true); setError('');
     const operation = { id: crypto.randomUUID(), done };
     sessionStorage.setItem(operationKey, operation.id);
@@ -130,23 +162,34 @@ export default function Environments() {
           locked.current = false;
           await restore(e.archivedEnvironment);
         }
-      } else await resolve(operation);
+      } else {
+        await resolve(operation);
+      }
     } finally { locked.current = false; setBusy(false); }
   }
   function restore(row: Environment) {
     return write('/' + row.id + '/restore', 'POST', { expectedVersion: row.version }, value => {
-      setDraft(null); if (value.id) select(value.id);
+      setDraft(null);
+      if (value.id) {
+        select(value.id);
+      }
     });
   }
   function save() {
-    if (!draft || disabled) return;
+    if (!draft || disabled) {
+      return;
+    }
     const name = draft.text.trim();
     if (draft.kind !== 'host' && !/^[\p{L}\p{Nd} _-]{1,15}$/u.test(name)) {
-      setError('Use 1 to 15 letters, digits, spaces, hyphens or underscores.'); return;
+      setError('Use 1 to 15 letters, digits, spaces, hyphens or underscores.');
+      return;
     }
-    if (draft.kind === 'create') void write('', 'POST', { name }, () => setDraft(null));
-    if (draft.kind === 'rename' && current && current.id === draft.id)
+    if (draft.kind === 'create') {
+      void write('', 'POST', { name }, () => setDraft(null));
+    }
+    if (draft.kind === 'rename' && current && current.id === draft.id) {
       void write('/' + current.id, 'PATCH', { name, expectedVersion: current.version }, () => setDraft(null));
+    }
     if (draft.kind === 'host' && !hostDraftUnavailable && hosts?.id === draft.id) {
       const expectedVersion = Number(hosts.version);
       if (!Number.isSafeInteger(expectedVersion)) {
@@ -166,18 +209,28 @@ export default function Environments() {
       error={!!message} helperText={message || undefined} onChange={event => {
         setDraft(draft && { ...draft, text: event.target.value }); setError('');
       }} onKeyDown={event => {
-        if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); save(); }
-        if (event.key === 'Escape' && !disabled) { setDraft(null); setError(''); }
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          save();
+        }
+        if (event.key === 'Escape' && !disabled) {
+          setDraft(null);
+          setError('');
+        }
       }} />;
   }
   function drop(id: string, group: Group, before?: string) {
     const row = rows.find(r => r.id === id && r.status === 'ACTIVE');
-    if (!row || id === before || !leave()) return;
+    if (!row || id === before || !leave()) {
+      return;
+    }
     if (group !== row.environmentGroup && !window.confirm(
       'Move ' + row.name + ' from ' + groupName[row.environmentGroup] + ' to ' + groupName[group] + '?\n\n'
       + groupName[row.environmentGroup] + ': ' + deploymentRules[row.environmentGroup] + '\n'
       + groupName[group] + ': ' + deploymentRules[group]
-    )) return;
+    )) {
+      return;
+    }
     void write('/order', 'PUT', orderPayload(rows, row, group, before), () => {});
   }
 
@@ -189,9 +242,13 @@ export default function Environments() {
       <Button onClick={() => void load()}>Retry</Button></Alert> :
     <div className="environment-columns"><aside>
       <FormControlLabel label="Show archived" control={<Checkbox checked={archived} disabled={disabled} onChange={e => {
-        if (!leave()) return;
+        if (!leave()) {
+          return;
+        }
         showArchived(e.target.checked);
-        if (!e.target.checked && current?.status === 'ARCHIVED') select(rows.find(r => r.status === 'ACTIVE')?.id ?? '');
+        if (!e.target.checked && current?.status === 'ARCHIVED') {
+          select(rows.find(r => r.status === 'ACTIVE')?.id ?? '');
+        }
       }}/>}/>
       {groups.map(group => <section key={group} aria-label={groupName[group]} className="environment-group"
         onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); drop(e.dataTransfer.getData('text/plain'), group); }}>
@@ -203,18 +260,34 @@ export default function Environments() {
           onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(e.dataTransfer.getData('text/plain'), group, row.id); }}>
           {draft?.kind === 'rename' && draft.id === row.id ? editor('Environment name') :
           <button className="row-name" disabled={disabled} aria-pressed={selected === row.id}
-            onClick={() => { if (row.id !== selected && leave()) select(row.id); }}
-            onDoubleClick={() => { if (row.status === 'ACTIVE') begin({ kind: 'rename', id: row.id, text: row.name }); }}>{row.name}</button>}
+            onClick={() => {
+              if (row.id !== selected && leave()) {
+                select(row.id);
+              }
+            }}
+            onDoubleClick={() => {
+              if (row.status === 'ACTIVE') {
+                begin({ kind: 'rename', id: row.id, text: row.name });
+              }
+            }}>{row.name}</button>}
           <button className="row-action" disabled={disabled} aria-label={(row.status === 'ACTIVE' ? 'Archive ' : 'Restore ') + row.name}
             onClick={() => {
-              if (!leave()) return;
-              if (row.status === 'ARCHIVED') { if (confirmRestore(row)) void restore(row); }
-              else if (window.confirm('Archive ' + row.name + '?')) void write('/' + row.id + '?expectedVersion=' + row.version,
-                'DELETE', undefined, () => { if (selected === row.id) {
-                  const active = rows.filter(r => r.status === 'ACTIVE');
-                  const index = active.findIndex(r => r.id === row.id);
-                  select((active[index + 1] ?? active[index - 1])?.id ?? '');
-                } });
+              if (!leave()) {
+                return;
+              }
+              if (row.status === 'ARCHIVED') {
+                if (confirmRestore(row)) {
+                  void restore(row);
+                }
+              } else if (window.confirm('Archive ' + row.name + '?')) {
+                void write('/' + row.id + '?expectedVersion=' + row.version, 'DELETE', undefined, () => {
+                  if (selected === row.id) {
+                    const active = rows.filter(r => r.status === 'ACTIVE');
+                    const index = active.findIndex(r => r.id === row.id);
+                    select((active[index + 1] ?? active[index - 1])?.id ?? '');
+                  }
+                });
+              }
             }}>{row.status === 'ACTIVE' ? '🗑' : '↶'}</button>
         </div>)}
         {group === 'DEVELOPMENT' && draft?.kind === 'create' && editor('Environment name')}
@@ -229,14 +302,21 @@ export default function Environments() {
           className={'host-row ' + (highlight === host.id ? 'highlight' : '')}><span>{host.name}</span>
           <input disabled aria-label={'Reserved field for ' + host.name}/>
           {current.status === 'ACTIVE' && <button className="row-action" disabled={disabled} aria-label={'Remove ' + host.name}
-            onClick={() => { if (leave() && window.confirm('Remove this server from ' + current.name + '?'))
-              void write('/' + current.id + '/hosts/' + host.id + '?expectedVersion=' + hosts.version, 'DELETE', undefined, () => {}); }}>🗑</button>}
+            onClick={() => {
+              if (leave() && window.confirm('Remove this server from ' + current.name + '?')) {
+                void write('/' + current.id + '/hosts/' + host.id + '?expectedVersion=' + hosts.version, 'DELETE', undefined, () => {});
+              }
+            }}>🗑</button>}
         </div>)}
         {!hosts.hosts.some(h => h.name.includes(search.toLowerCase())) && <p>{hosts.hosts.length ? 'No matching servers' : 'No servers configured'}</p>}
       </>)}
       {draft?.kind === 'host' && editor('Server name')}
       <Button disabled={disabled || !hosts || current?.status !== 'ACTIVE'}
-        onClick={() => { if (current) begin({ kind: 'host', id: current.id, text: '' }); }}>Add Server</Button>
+        onClick={() => {
+          if (current) {
+            begin({ kind: 'host', id: current.id, text: '' });
+          }
+        }}>Add Server</Button>
     </section></div>}
   </section>;
 }

@@ -8,9 +8,13 @@ import java.util.Locale;
 final class HostName {
     static String normalize(String input) {
         String name = input == null ? "" : input.strip().toLowerCase(Locale.ROOT);
-        if (name.isEmpty() || name.length() > 253) throw invalid();
+        if (name.isEmpty() || name.length() > 253) {
+            throw invalid();
+        }
         if (name.contains(":")) {
-            if (!name.matches("[a-f0-9:.]+")) throw invalid();
+            if (!name.matches("[a-f0-9:.]+")) {
+                throw invalid();
+            }
             try {
                 // A colon is mandatory above. This parser accepts literals only, with no DNS lookup.
                 InetAddress address = InetAddress.getByName(name);
@@ -21,15 +25,23 @@ final class HostName {
         }
         if (name.matches("[0-9.]+") && name.contains(".")) {
             var octets = name.split("\\.", -1);
-            if (octets.length != 4) throw invalid();
+            if (octets.length != 4) {
+                throw invalid();
+            }
             for (String octet : octets) {
-                if (!octet.matches("0|[1-9][0-9]{0,2}") || Integer.parseInt(octet) > 255) throw invalid();
+                if (!octet.matches("0|[1-9][0-9]{0,2}") || Integer.parseInt(octet) > 255) {
+                    throw invalid();
+                }
             }
             return name;
         }
-        if (name.endsWith(".")) name = name.substring(0, name.length() - 1);
+        if (name.endsWith(".")) {
+            name = name.substring(0, name.length() - 1);
+        }
         for (String label : name.split("\\.", -1)) {
-            if (!label.matches("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")) throw invalid();
+            if (!label.matches("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")) {
+                throw invalid();
+            }
         }
         return name;
     }
@@ -46,7 +58,9 @@ final class HostName {
                 start = words.size() - run;
             }
         }
-        if (start < 0) return String.join(":", words);
+        if (start < 0) {
+            return String.join(":", words);
+        }
         return String.join(":", words.subList(0, start)) + "::"
                 + String.join(":", words.subList(start + longest, words.size()));
     }

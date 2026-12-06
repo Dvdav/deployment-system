@@ -16,7 +16,9 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, opera
   });
   const result = await response.json();
   if (!response.ok) {
-    if (response.status < 500 && result.code) throw new Problem(result.detail, result.code, result.archivedEnvironment);
+    if (response.status < 500 && result.code) {
+      throw new Problem(result.detail, result.code, result.archivedEnvironment);
+    }
     throw new Error(result.detail || 'The server is unavailable.');
   }
   return result;
