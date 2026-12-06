@@ -31,7 +31,7 @@ class EnvironmentOperations {
         this.transaction.setTimeout(seconds);
     }
 
-    ResponseEntity<?> write(Supplier<ResponseEntity<?>> action) {
+    <T> ResponseEntity<T> write(Supplier<ResponseEntity<T>> action) {
         String key = request.getObject().getHeader("X-Operation-Id");
         if (key == null) return action.get();
         UUID id;

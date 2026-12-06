@@ -28,27 +28,27 @@ class EnvironmentController {
     }
 
     @PostMapping
-    ResponseEntity<?> create(@RequestBody Create request) {
+    ResponseEntity<Response> create(@RequestBody Create request) {
         return operations.write(() -> ResponseEntity.status(201).body(Response.from(service.create(request.name()))));
     }
 
     @PatchMapping("/{id}")
-    ResponseEntity<?> rename(@PathVariable UUID id, @RequestBody Rename request) {
+    ResponseEntity<Response> rename(@PathVariable UUID id, @RequestBody Rename request) {
         return operations.write(() -> ResponseEntity.ok(Response.from(service.rename(id, request.name(), request.expectedVersion()))));
     }
 
     @PutMapping("/order")
-    ResponseEntity<?> reorder(@RequestBody EnvironmentService.OrderRequest request) {
+    ResponseEntity<List<Response>> reorder(@RequestBody EnvironmentService.OrderRequest request) {
         return operations.write(() -> ResponseEntity.ok(service.reorder(request).stream().map(Response::from).toList()));
     }
 
     @DeleteMapping("/{id}")
-    ResponseEntity<?> archive(@PathVariable UUID id, @RequestParam(required = false) String expectedVersion) {
+    ResponseEntity<Response> archive(@PathVariable UUID id, @RequestParam(required = false) String expectedVersion) {
         return operations.write(() -> ResponseEntity.ok(Response.from(service.changeStatus(id, expectedVersion, Environment.Status.ARCHIVED))));
     }
 
     @PostMapping("/{id}/restore")
-    ResponseEntity<?> restore(@PathVariable UUID id, @RequestBody Restore request) {
+    ResponseEntity<Response> restore(@PathVariable UUID id, @RequestBody Restore request) {
         return operations.write(() -> ResponseEntity.ok(Response.from(service.changeStatus(id, request.expectedVersion(), Environment.Status.ACTIVE))));
     }
 
@@ -63,36 +63,53 @@ class EnvironmentController {
     }
 
     @GetMapping("/{id}/hosts")
-    EnvironmentService.Hosts hosts(@PathVariable UUID id) {
-        return service.hosts(id);
+    HostsResponse hosts(@PathVariable UUID id) {
+        var result = service.hosts(id);
+        return new HostsResponse(result.hosts().stream().map(HostResponse::from).toList(), result.version());
     }
 
     @PostMapping("/{id}/hosts")
-    ResponseEntity<?> addHost(@PathVariable UUID id, @RequestBody AddHost request) {
+    ResponseEntity<HostChangeResponse> addHost(@PathVariable UUID id, @RequestBody AddHost request) {
         return operations.write(() -> {
             var result = service.addHost(id, request.name(), request.expectedVersion());
-            return ResponseEntity.status(result.added() ? 201 : 200).body(result);
+            return ResponseEntity.status(result.added() ? 201 : 200).body(
+                    new HostChangeResponse(HostResponse.from(result.host()), result.version(), result.added()));
         });
     }
 
     @DeleteMapping("/{id}/hosts/{hostId}")
-    ResponseEntity<?> unlink(@PathVariable UUID id, @PathVariable UUID hostId,
+    ResponseEntity<VersionResponse> unlink(@PathVariable UUID id, @PathVariable UUID hostId,
                                          @RequestParam(required = false) String expectedVersion) {
-        return operations.write(() -> ResponseEntity.ok(java.util.Map.of("version", service.unlink(id, hostId, expectedVersion))));
+        return operations.write(() -> ResponseEntity.ok(new VersionResponse(service.unlink(id, hostId, expectedVersion))));
     }
 
     @PostMapping("/operations/{id}/resolve")
-    OperationReceipt resolve(@PathVariable UUID id) {
-        return operations.resolve(id);
+    ReceiptResponse resolve(@PathVariable UUID id) {
+        var receipt = operations.resolve(id);
+        return new ReceiptResponse(receipt.status(), receipt.response());
     }
 
-    record Response(UUID id, String name, Environment.Group environmentGroup,
-                    Environment.Status status, int sortOrder, String version) {
+    record Response(UUID id, String name, String environmentGroup,
+                    String status, int sortOrder, String version) {
         static Response from(Environment row) {
-            return new Response(row.id(), row.name(), row.environmentGroup(), row.status(),
+            return new Response(row.id(), row.name(), row.environmentGroup().name(), row.status().name(),
                     row.sortOrder(), Long.toString(row.version()));
         }
     }
+
+    record HostResponse(UUID id, String name) {
+        static HostResponse from(Environment.Host host) {
+            return new HostResponse(host.id(), host.name());
+        }
+    }
+
+    record HostsResponse(List<HostResponse> hosts, String version) {}
+
+    record HostChangeResponse(HostResponse host, String version, boolean added) {}
+
+    record VersionResponse(String version) {}
+
+    record ReceiptResponse(int status, String response) {}
 
     record Create(String name) {}
 
