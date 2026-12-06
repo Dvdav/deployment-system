@@ -3,9 +3,15 @@ import { Alert, Button, Checkbox, CircularProgress, FormControlLabel, Skeleton, 
 import { api, Environment, Group, groupName, groups, Host, Hosts, orderPayload, Problem } from './api';
 import './environments.css';
 
-type Draft = { kind: 'create' | 'rename' | 'host'; id?: string; text: string };
+type Draft = { kind: 'create'; text: string } | { kind: 'rename' | 'host'; id: string; text: string };
 type Result = Partial<Environment> & { host?: Host };
 type Pending = { id: string; done: (value: Result) => void };
+
+const deploymentRules: Record<Group, string> = {
+  DEVELOPMENT: 'SNAPSHOT and RELEASE artifacts are allowed.',
+  TESTING: 'Only RELEASE artifacts are allowed.',
+  PRODUCTION: 'Only READY releases with an ACTIVE manifest can deploy, subject to all required checks.',
+};
 
 function confirmRestore(row: Environment) {
   return window.confirm('Restore ' + row.name + ' in ' + groupName[row.environmentGroup]
@@ -33,6 +39,7 @@ export default function Environments() {
   const current = visible.find(r => r.id === selected);
   const hosts = snapshot?.id === selected ? snapshot : null;
   const disabled = busy || !!pending;
+  const hostDraftUnavailable = draft?.kind === 'host' && (current?.id !== draft.id || current.status !== 'ACTIVE');
 
   async function load(preferred?: string) {
     const token = ++sequence.current;
@@ -140,20 +147,23 @@ export default function Environments() {
     if (draft.kind === 'create') void write('', 'POST', { name }, () => setDraft(null));
     if (draft.kind === 'rename' && current && current.id === draft.id)
       void write('/' + current.id, 'PATCH', { name, expectedVersion: current.version }, () => setDraft(null));
-    if (draft.kind === 'host' && hosts && current) {
+    if (draft.kind === 'host' && !hostDraftUnavailable && hosts?.id === draft.id) {
       const expectedVersion = Number(hosts.version);
       if (!Number.isSafeInteger(expectedVersion)) {
         setError('The host list version exceeds the supported integer range.');
         return;
       }
-      void write('/' + current.id + '/hosts', 'POST', { name, expectedVersion }, result => {
+      void write('/' + draft.id + '/hosts', 'POST', { name, expectedVersion }, result => {
         setDraft(null); setSearch(''); setHighlight(result.host?.id ?? '');
       });
     }
   }
   function editor(label: string) {
+    const message = hostDraftUnavailable
+      ? 'The original environment is unavailable for editing. Press Escape to discard this draft.'
+      : error;
     return <TextField autoFocus size="small" fullWidth label={label} value={draft?.text ?? ''} disabled={disabled}
-      error={!!error} helperText={error || undefined} onChange={event => {
+      error={!!message} helperText={message || undefined} onChange={event => {
         setDraft(draft && { ...draft, text: event.target.value }); setError('');
       }} onKeyDown={event => {
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); save(); }
@@ -163,7 +173,11 @@ export default function Environments() {
   function drop(id: string, group: Group, before?: string) {
     const row = rows.find(r => r.id === id && r.status === 'ACTIVE');
     if (!row || id === before || !leave()) return;
-    if (group !== row.environmentGroup && !window.confirm('Move to ' + groupName[group] + '? Deployment rules will change.')) return;
+    if (group !== row.environmentGroup && !window.confirm(
+      'Move ' + row.name + ' from ' + groupName[row.environmentGroup] + ' to ' + groupName[group] + '?\n\n'
+      + groupName[row.environmentGroup] + ': ' + deploymentRules[row.environmentGroup] + '\n'
+      + groupName[group] + ': ' + deploymentRules[group]
+    )) return;
     void write('/order', 'PUT', orderPayload(rows, row, group, before), () => {});
   }
 
@@ -221,7 +235,8 @@ export default function Environments() {
         {!hosts.hosts.some(h => h.name.includes(search.toLowerCase())) && <p>{hosts.hosts.length ? 'No matching servers' : 'No servers configured'}</p>}
       </>)}
       {draft?.kind === 'host' && editor('Server name')}
-      <Button disabled={disabled || !hosts || current?.status !== 'ACTIVE'} onClick={() => begin({ kind: 'host', text: '' })}>Add Server</Button>
+      <Button disabled={disabled || !hosts || current?.status !== 'ACTIVE'}
+        onClick={() => { if (current) begin({ kind: 'host', id: current.id, text: '' }); }}>Add Server</Button>
     </section></div>}
   </section>;
 }

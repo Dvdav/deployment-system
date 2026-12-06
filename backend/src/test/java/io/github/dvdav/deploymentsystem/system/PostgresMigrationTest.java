@@ -87,6 +87,53 @@ class PostgresMigrationTest {
     }
 
     @Test
+    void enforcesInventoryColumnConstraintsAndUsesOnlyThePlannedIndexes() {
+        try (var application = start()) {
+            var jdbc = application.getBean(JdbcTemplate.class);
+            assertThat(jdbc.queryForList("""
+                    SELECT table_name || '.' || column_name
+                    FROM information_schema.columns
+                    WHERE table_schema = current_schema()
+                      AND table_name IN ('environment', 'inventory_host', 'environment_inventory_host')
+                      AND is_nullable = 'NO'
+                    """, String.class)).containsExactlyInAnyOrder(
+                    "environment.id", "environment.name", "environment.environment_group", "environment.status",
+                    "environment.sort_order", "environment.version", "inventory_host.id", "inventory_host.name",
+                    "environment_inventory_host.environment_id", "environment_inventory_host.inventory_host_id");
+
+            assertThat(jdbc.queryForList("""
+                    SELECT table_name || '.' || column_name || '=' || character_maximum_length
+                    FROM information_schema.columns
+                    WHERE table_schema = current_schema()
+                      AND table_name IN ('environment', 'inventory_host')
+                      AND character_maximum_length IS NOT NULL
+                    """, String.class)).containsExactlyInAnyOrder("environment.name=15",
+                    "environment.environment_group=20", "environment.status=10", "inventory_host.name=253");
+
+            var indexes = jdbc.query("""
+                    SELECT indexname, indexdef FROM pg_indexes
+                    WHERE schemaname = current_schema()
+                      AND tablename IN ('environment', 'inventory_host', 'environment_inventory_host')
+                    """, rows -> {
+                var definitions = new java.util.HashMap<String, String>();
+                while (rows.next()) {
+                    definitions.put(rows.getString("indexname"), rows.getString("indexdef"));
+                }
+                return definitions;
+            });
+            assertThat(indexes).containsOnlyKeys("environment_pkey", "environment_name_uq",
+                    "environment_group_status_order_idx", "inventory_host_pkey", "inventory_host_name_key",
+                    "environment_inventory_host_pkey", "environment_inventory_host_host_idx");
+            assertThat(indexes.get("environment_name_uq")).startsWith("CREATE UNIQUE INDEX ")
+                    .contains("USING btree (lower(").doesNotContain(" WHERE ");
+            assertThat(indexes.get("environment_group_status_order_idx"))
+                    .endsWith("(environment_group, status, sort_order)");
+            assertThat(indexes.get("inventory_host_name_key")).startsWith("CREATE UNIQUE INDEX ").endsWith("(name)");
+            assertThat(indexes.get("environment_inventory_host_host_idx")).endsWith("(inventory_host_id)");
+        }
+    }
+
+    @Test
     void preventsStartupWhenMigrationFails() {
         assertThatThrownBy(() -> {
             try (var application = start(
