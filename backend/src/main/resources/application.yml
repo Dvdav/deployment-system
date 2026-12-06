@@ -1,4 +1,7 @@
 spring:
+  jackson:
+    deserialization:
+      accept-float-as-int: false
   application:
     name: deployment-system
   datasource:
@@ -13,3 +16,6 @@ spring:
 deployment:
   health:
     readiness-timeout: ${READINESS_TIMEOUT:2s}
+  environment:
+    lock-timeout: 3s
+    transaction-timeout-seconds: 10

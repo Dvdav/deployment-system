@@ -1,16 +1,57 @@
-import { AppBar, Container, CssBaseline, Toolbar, Typography } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { AppBar, Box, Button, Container, CssBaseline, Toolbar, Typography } from '@mui/material';
+import { alpha, ThemeProvider } from '@mui/material/styles';
+import Environments from '../features/environments/Environments';
 import SystemStatus from '../features/system/SystemStatus';
+import AppearanceSettings from './AppearanceSettings';
+import { type Appearance, foregroundFor, makeTheme, readAppearance, saveAppearance } from './appearance';
 
 export default function App() {
+  const [appearance, setAppearance] = useState(readAppearance);
+  const [settingsOpen, openSettings] = useState(false);
+  const [saved, setSaved] = useState(true);
+  const theme = useMemo(() => makeTheme(appearance), [appearance]);
+  const path = window.location.pathname;
+  const navigationText = foregroundFor(appearance.navigation);
+
+  function changeAppearance(value: Appearance) {
+    setAppearance(value);
+    setSaved(saveAppearance(value));
+  }
+
   return (
-    <>
+    <ThemeProvider theme={theme}>
       <CssBaseline />
-      <AppBar position="static" elevation={0} sx={{ bgcolor: '#18364a' }}>
-        <Toolbar><Typography component="h1" variant="h6">Deployment System</Typography></Toolbar>
+      <AppBar position="static" elevation={0} sx={{ bgcolor: appearance.navigation, color: navigationText, backgroundImage: 'none' }}>
+        <Container maxWidth="lg">
+          <Toolbar disableGutters sx={{ gap: { xs: 1, sm: 2 }, flexWrap: 'wrap', py: 1.5 }}>
+            <Typography variant="h6" component="p" fontWeight={750} sx={{ mr: 'auto', letterSpacing: '-0.025em' }}>
+              Deployment System
+            </Typography>
+            <Box component="nav" aria-label="Main navigation" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+              {[['/', 'System status'], ['/environments', 'Environments']].map(([href, label]) => (
+                <Button key={href} href={href} aria-current={path === href ? 'page' : undefined}
+                  sx={{ color: 'inherit', bgcolor: path === href ? alpha(navigationText, 0.14) : 'transparent',
+                    '&:hover': { bgcolor: alpha(navigationText, 0.2) } }}>
+                  {label}
+                </Button>
+              ))}
+            </Box>
+            <Button variant="outlined" onClick={() => openSettings(true)} aria-haspopup="dialog"
+              sx={{ color: 'inherit', borderColor: alpha(navigationText, 0.48),
+                '&:hover': { borderColor: navigationText, bgcolor: alpha(navigationText, 0.1) } }}>
+              Appearance
+            </Button>
+          </Toolbar>
+        </Container>
       </AppBar>
-      <Container component="main" maxWidth="sm" sx={{ py: 6 }}>
-        {window.location.pathname === '/' ? <SystemStatus /> : <Typography>Page not found</Typography>}
+      <Container component="main" maxWidth={path === '/environments' ? 'lg' : 'sm'} sx={{ py: { xs: 3, sm: 5 } }}>
+        {path === '/' ? <SystemStatus primaryButton={appearance.primaryButton} />
+          : path === '/environments' ? <Environments primaryButton={appearance.primaryButton} />
+          : <Typography>Page not found</Typography>}
       </Container>
-    </>
+      <AppearanceSettings value={appearance} saved={saved} open={settingsOpen}
+        onChange={changeAppearance} onClose={() => openSettings(false)} />
+    </ThemeProvider>
   );
 }
