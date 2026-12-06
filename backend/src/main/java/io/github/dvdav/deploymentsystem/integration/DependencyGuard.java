@@ -16,7 +16,7 @@ public class DependencyGuard {
         return lookups.stream().flatMap(lookup -> lookup.activeReferences(target).stream()).distinct().toList();
     }
 
-    public enum Kind { NEXUS_CONNECTION, NEXUS_REPOSITORY }
+    public enum Kind { NEXUS_CONNECTION, NEXUS_REPOSITORY, EXTERNAL_JOB_CONNECTION, EXTERNAL_JOB_DEFINITION }
 
     public record Target(Kind kind, UUID id) {}
     public record Reference(String type, UUID id, String name) {}
