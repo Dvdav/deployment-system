@@ -1,17 +1,164 @@
-.environments h1 { font-size: 2rem; }
-.environment-columns { display:grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 1.5rem; }
-.environment-columns > * { border:1px solid #cbd6db; border-radius:8px; padding:1rem; }
-.environment-group { min-height:80px; border-bottom:1px solid #dfe5e8; padding:6px 0 12px; }
-.environment-columns h2 { font-size:1.05rem; color:#244253; }
-.environment-row,.host-row { display:flex; align-items:center; gap:8px; padding:6px; border-radius:4px; }
-.environment-row.selected { background:#e2eef5; }
-.environment-row.archived { color:#646e73; font-style:italic; }
-.row-name,.row-action { background:transparent; color:inherit; border:0; cursor:pointer; font:inherit; padding:5px; }
-.row-name { flex:1; text-align:left; }
-.row-action { opacity:0; }
-.environment-row:hover .row-action,.host-row:hover .row-action,.environment-row:focus-within .row-action,.host-row:focus-within .row-action { opacity:1; }
-.host-row { margin:6px 0; overflow-wrap:anywhere; }
-.host-row input { flex:1; min-width:20px; }
-.host-row.highlight { background:#fff0bf; }
-@media(max-width:700px) { .environment-columns { grid-template-columns:1fr; } }
-@media(hover:none) { .row-action {opacity:1;} }
+.environments h1 {
+  font-size: clamp(1.9rem, 3vw, 2.45rem);
+  margin: 0 0 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+
+.environment-columns {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.9fr) minmax(0, 2fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.environment-columns > * {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  padding: var(--app-panel-space);
+}
+
+.environment-columns aside > .MuiFormControlLabel-root {
+  margin-bottom: 0.45rem;
+}
+
+.environment-group {
+  min-height: 64px;
+  border-top: 1px solid var(--app-border);
+  padding: 0.65rem 0 0.8rem;
+}
+
+.environment-group h2 {
+  margin: 0 0 0.35rem;
+  font-size: 0.81rem;
+  font-weight: 700;
+  color: var(--app-secondary-text);
+}
+
+.environment-hosts h2 {
+  margin: 0 0 1.15rem;
+  font-size: 1.36rem;
+  font-weight: 730;
+  letter-spacing: -0.03em;
+}
+
+.environment-hosts > .MuiTextField-root {
+  width: min(100%, 22rem);
+  margin-bottom: 0.8rem;
+}
+
+.environment-row, .host-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: var(--app-row-height);
+  min-width: 0;
+}
+
+.environment-row {
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--app-radius);
+  padding: 0.1rem 0.25rem;
+}
+
+.environment-row:hover, .host-row:hover {
+  background: var(--app-hover);
+}
+
+.environment-row.selected {
+  background: var(--app-selected);
+  border-inline-start-color: var(--app-accent);
+}
+
+.environment-row.archived {
+  color: var(--app-secondary-text);
+  font-style: italic;
+}
+
+.row-name, .row-action {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.row-name {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.selected .row-name {
+  font-weight: 700;
+}
+
+.row-action {
+  color: var(--app-secondary-text);
+  opacity: 0;
+  border-radius: var(--app-radius);
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+
+.row-action:hover {
+  color: var(--app-text);
+  background: var(--app-hover);
+}
+
+.row-name:disabled, .row-action:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.environment-row:hover .row-action, .host-row:hover .row-action,
+.environment-row:focus-within .row-action, .host-row:focus-within .row-action {
+  opacity: 1;
+}
+
+.host-row {
+  border-top: 1px solid var(--app-border);
+  padding: 0.45rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.host-row span {
+  flex: 0 1 43%;
+  font-size: 0.88rem;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.host-row input {
+  flex: 1;
+  min-width: 20px;
+  height: 1.8rem;
+  border: 1px solid var(--app-border);
+  background: var(--app-hover);
+  border-radius: var(--app-radius);
+}
+
+.host-row.highlight {
+  background: var(--app-selected);
+  box-shadow: inset 3px 0 var(--app-accent);
+}
+
+.environments .MuiButton-root.add-environment,
+.environments .MuiButton-root.add-server {
+  margin-top: 0.9rem;
+}
+
+@media (max-width: 700px) {
+  .environment-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (hover: none) {
+  .row-action {
+    opacity: 1;
+  }
+}

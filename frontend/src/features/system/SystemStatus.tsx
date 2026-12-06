@@ -18,7 +18,7 @@ function StatusRow({ label, status }: { label: string; status?: Status }) {
   );
 }
 
-export default function SystemStatus() {
+export default function SystemStatus({ primaryButton = 'contained' }: { primaryButton?: 'contained' | 'outlined' }) {
   const current = useRef<AbortController | null>(null);
   const [result, setResult] = useState<Readiness>();
   const [pending, setPending] = useState(true);
@@ -54,7 +54,7 @@ export default function SystemStatus() {
         </Box>
         {!pending && result?.message && <Typography sx={{ my: 1 }}>{result.message}</Typography>}
       </Box>
-      <Button variant="contained" disabled={pending} onClick={refresh} sx={{ mt: 2, textTransform: 'none' }}
+      <Button variant={primaryButton} disabled={pending} onClick={refresh} sx={{ mt: 2, textTransform: 'none' }}
         startIcon={pending && <CircularProgress size={16} color="inherit" />}>
         {pending ? 'Checking...' : 'Refresh status'}
       </Button>

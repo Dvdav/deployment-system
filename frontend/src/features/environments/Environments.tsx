@@ -18,7 +18,7 @@ function confirmRestore(row: Environment) {
     + '? Its saved links and settings may be outdated.');
 }
 
-export default function Environments() {
+export default function Environments({ primaryButton = 'contained' }: { primaryButton?: 'contained' | 'outlined' }) {
   const [rows, setRows] = useState<Environment[]>([]);
   const [selected, select] = useState('');
   const [archived, showArchived] = useState(false);
@@ -288,11 +288,11 @@ export default function Environments() {
                   }
                 });
               }
-            }}>{row.status === 'ACTIVE' ? '🗑' : '↶'}</button>
+            }}>{row.status === 'ACTIVE' ? '🗑︎' : '↶'}</button>
         </div>)}
         {group === 'DEVELOPMENT' && draft?.kind === 'create' && editor('Environment name')}
       </section>)}
-      <Button disabled={disabled} onClick={() => begin({ kind: 'create', text: '' })}>Add Environment</Button>
+      <Button className="add-environment" variant="outlined" disabled={disabled} onClick={() => begin({ kind: 'create', text: '' })}>Add Environment</Button>
     </aside><section className="environment-hosts"><h2>{current?.name ?? 'Select an environment'}</h2>
       {current && <TextField size="small" disabled={disabled} label="Search servers" value={search} onChange={e => setSearch(e.target.value)}/>}
       {search && <Button onClick={() => setSearch('')}>Clear</Button>}
@@ -306,12 +306,12 @@ export default function Environments() {
               if (leave() && window.confirm('Remove this server from ' + current.name + '?')) {
                 void write('/' + current.id + '/hosts/' + host.id + '?expectedVersion=' + hosts.version, 'DELETE', undefined, () => {});
               }
-            }}>🗑</button>}
+            }}>🗑︎</button>}
         </div>)}
         {!hosts.hosts.some(h => h.name.includes(search.toLowerCase())) && <p>{hosts.hosts.length ? 'No matching servers' : 'No servers configured'}</p>}
       </>)}
       {draft?.kind === 'host' && editor('Server name')}
-      <Button disabled={disabled || !hosts || current?.status !== 'ACTIVE'}
+      <Button className="add-server" variant={primaryButton} disabled={disabled || !hosts || current?.status !== 'ACTIVE'}
         onClick={() => {
           if (current) {
             begin({ kind: 'host', id: current.id, text: '' });
