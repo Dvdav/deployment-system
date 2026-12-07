@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.github.dvdav.deploymentsystem.integration.DependencyGuard;
+import io.github.dvdav.deploymentsystem.security.CredentialKeyCommands;
 import io.github.dvdav.deploymentsystem.security.EncryptionService;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -345,7 +346,7 @@ class NexusApiTest {
         Path rotation = Files.createTempFile("ds-rotation-key-", ".yaml");
         try {
             Files.writeString(rotation, "active-key-id: new\nkeys:\n  old: " + key(1) + "\n  new: " + key(2) + "\n");
-            var cli = new NexusKeyCommands(source, jdbc, new EncryptionService(rotation.toString()), transactions);
+            var cli = new CredentialKeyCommands(source, jdbc, new EncryptionService(rotation.toString()), transactions);
             assertThat(cli.run(List.of("status"))).isZero();
             assertThat(cli.run(List.of("rotate", "--dry-run"))).isZero();
             assertThat(jdbc.queryForList("SELECT DISTINCT key_id FROM nexus_connection", String.class)).containsExactly("old");

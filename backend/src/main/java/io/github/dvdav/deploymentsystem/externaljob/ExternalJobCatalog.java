@@ -3,11 +3,13 @@ package io.github.dvdav.deploymentsystem.externaljob;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -89,8 +91,9 @@ public class ExternalJobCatalog {
         String normalizedUrl = IntegrationUrl.normalize(url).toASCIIString();
         return tx(() -> {
             jdbc.update("""
-                    INSERT INTO external_job_connection (id, engine, name, url, description, key_id, nonce, ciphertext)
-                    VALUES (?, 'JENKINS', ?, ?, ?, ?, ?, ?)
+                    INSERT INTO external_job_connection (id, engine, name, url, description, key_id, nonce, ciphertext,
+                        check_status, last_checked_at)
+                    VALUES (?, 'JENKINS', ?, ?, ?, ?, ?, ?, 'SUCCESS', clock_timestamp())
                     """, id, name.strip(), normalizedUrl, description, encrypted.keyId(), encrypted.nonce(), encrypted.ciphertext());
             for (JobRegistration registration : verifiedJobs) {
                 createJob(id, registration);
@@ -111,12 +114,36 @@ public class ExternalJobCatalog {
         });
     }
 
+    public ExternalJobConnection replaceCredentials(UUID id, long expectedVersion, String name, String description, Payload encrypted) {
+        return tx(() -> {
+            var current = lockConnection(id);
+            requireVersion(current.version(), expectedVersion);
+            jdbc.update("""
+                    UPDATE external_job_connection SET name = ?, description = ?, key_id = ?, nonce = ?, ciphertext = ?,
+                        version = version + 1, credentials_revision = credentials_revision + 1, updated_at = now(),
+                        check_status = 'SUCCESS', last_checked_at = clock_timestamp(), last_check_error_code = NULL,
+                        check_order = nextval('external_job_check_order'), check_started_at = NULL
+                    WHERE id = ?
+                    """, name.strip(), description, encrypted.keyId(), encrypted.nonce(), encrypted.ciphertext(), id);
+            jdbc.update("""
+                    UPDATE external_job_definition SET check_status = NULL, last_checked_at = NULL, last_check_error_code = NULL,
+                        check_order = nextval('external_job_check_order'), check_started_at = NULL
+                    WHERE connection_id = ? AND status = 'ACTIVE'
+                    """, id);
+            return connection(id).orElseThrow();
+        });
+    }
+
+    public Optional<ExternalJobDefinition> jobByPath(UUID connectionId, String externalId) {
+        return findJobByExternalId(connectionId, externalId, false);
+    }
+
     public ExternalJobDefinition registerJenkinsJob(UUID connectionId, long checkedCredentialsRevision,
                                                     Long confirmedArchiveVersion, JobRegistration registration) {
         return tx(() -> {
             ExternalJobConnection parent = lockConnection(connectionId);
             requireVersion(parent.credentialsRevision(), checkedCredentialsRevision);
-            var prior = findJobByExternalId(connectionId, registration.externalId());
+            var prior = findJobByExternalId(connectionId, registration.externalId(), true);
             if (prior.isEmpty()) {
                 if (confirmedArchiveVersion != null) {
                     throw conflict("VERSION_CONFLICT", "The archived job changed.");
@@ -154,9 +181,23 @@ public class ExternalJobCatalog {
                 .flatMap(current -> latestContract(current, branchKey(current.type(), branch)));
     }
 
-    public ExternalJobContractRevision publishContract(UUID connectionId, UUID jobId, long expectedJobVersion,
-                                                       long checkedCredentialsRevision, String branch,
-                                                       UUID expectedRevisionId, Contract contract) {
+    public ExternalJobContractRevision publishVerifiedContract(CheckTicket ticket, String branch,
+                                                               UUID expectedRevisionId, Contract contract) {
+        var connection = ticket.connection().connection();
+        return publishContract(connection.id(), ticket.job().id(), ticket.job().version(), connection.credentialsRevision(),
+                branch, expectedRevisionId, contract, ticket.order());
+    }
+
+    ExternalJobContractRevision publishContract(UUID connectionId, UUID jobId, long expectedJobVersion,
+                                               long checkedCredentialsRevision, String branch,
+                                               UUID expectedRevisionId, Contract contract) {
+        return publishContract(connectionId, jobId, expectedJobVersion, checkedCredentialsRevision, branch,
+                expectedRevisionId, contract, null);
+    }
+
+    private ExternalJobContractRevision publishContract(UUID connectionId, UUID jobId, long expectedJobVersion,
+                                                        long checkedCredentialsRevision, String branch,
+                                                        UUID expectedRevisionId, Contract contract, Long checkOrder) {
         return tx(() -> {
             ExternalJobConnection parent = lockConnection(connectionId);
             requireVersion(parent.credentialsRevision(), checkedCredentialsRevision);
@@ -165,6 +206,10 @@ public class ExternalJobCatalog {
             requireVersion(job.version(), expectedJobVersion);
             if (job.detectedType() != null) {
                 throw conflict("EXTERNAL_JOB_TYPE_CHANGED", "Confirm the current job type before synchronizing.");
+            }
+            if (checkOrder != null && !checkOrder.equals(jdbc.queryForObject(
+                    "SELECT check_order FROM external_job_definition WHERE id = ?", Long.class, jobId))) {
+                throw conflict("VERSION_CONFLICT", "A newer Jenkins check started during synchronization.");
             }
             String branchKey = branchKey(job.type(), branch);
             var latest = latestContract(job, branchKey);
@@ -187,6 +232,10 @@ public class ExternalJobCatalog {
     }
 
     public void archiveConnection(UUID connectionId, long expectedVersion) {
+        archiveConnection(connectionId, expectedVersion, null);
+    }
+
+    public void archiveConnection(UUID connectionId, long expectedVersion, Set<UUID> confirmedJobs) {
         tx(() -> {
             ExternalJobConnection connection = lockConnection(connectionId);
             requireVersion(connection.version(), expectedVersion);
@@ -194,6 +243,9 @@ public class ExternalJobCatalog {
                     SELECT * FROM external_job_definition WHERE connection_id = ? AND status = 'ACTIVE'
                     ORDER BY id FOR UPDATE
                     """, (row, index) -> jobRow(row), connectionId);
+            if (confirmedJobs != null && !confirmedJobs.equals(Set.copyOf(activeJobs.stream().map(ExternalJobDefinition::id).toList()))) {
+                throw conflict("JOB_LIST_CHANGED", "Refresh and confirm the current jobs before archiving.");
+            }
             var references = new ArrayList<>(dependencies.activeReferences(new Target(Kind.EXTERNAL_JOB_CONNECTION, connectionId)));
             activeJobs.forEach(job -> references.addAll(dependencies.activeReferences(new Target(Kind.EXTERNAL_JOB_DEFINITION, job.id()))));
             requireNoDependencies(references);
@@ -239,11 +291,64 @@ public class ExternalJobCatalog {
         return job;
     }
 
+    public List<String> synchronizedBranches(ExternalJobDefinition job) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT branch FROM external_job_contract_revision
+                WHERE job_definition_id = ? AND type_revision = ? AND branch <> '' ORDER BY branch
+                """, String.class, job.id(), job.typeRevision());
+    }
+
+    public CheckTicket beginCheck(UUID connectionId, UUID jobId) {
+        return tx(() -> {
+            lockConnection(connectionId);
+            var connection = credentials(connectionId).orElseThrow();
+            ExternalJobDefinition job = null;
+            if (jobId != null) {
+                job = lockJob(connectionId, jobId);
+                requireActive(job.active());
+            }
+            String table = job == null ? "external_job_connection" : "external_job_definition";
+            long order = jdbc.queryForObject("UPDATE " + table
+                    + " SET check_order = nextval('external_job_check_order'), check_started_at = clock_timestamp()"
+                    + " WHERE id = ? RETURNING check_order", Long.class, job == null ? connectionId : jobId);
+            return new CheckTicket(connection, job, order);
+        });
+    }
+
+    public boolean finishCheck(CheckTicket ticket, CheckResult result, JobType actualType) {
+        return tx(() -> {
+            var observed = ticket.connection().connection();
+            var current = findConnection(observed.id(), true).orElseThrow();
+            if (!current.active() || current.credentialsRevision() != observed.credentialsRevision()) {
+                return false;
+            }
+            if (ticket.job() == null) {
+                return jdbc.update("""
+                        UPDATE external_job_connection SET check_status = ?, last_checked_at = ?, last_check_error_code = ?
+                        WHERE id = ? AND check_order = ?
+                        """, result.status().name(), Timestamp.from(result.checkedAt()), result.errorCode(), current.id(), ticket.order()) == 1;
+            }
+            var job = lockJob(current.id(), ticket.job().id());
+            if (!job.active() || job.version() != ticket.job().version()) {
+                return false;
+            }
+            JobType detected = actualType == null ? job.detectedType() : actualType == job.type() ? null : actualType;
+            return jdbc.update("""
+                    UPDATE external_job_definition SET check_status = ?, last_checked_at = ?, last_check_error_code = ?,
+                        detected_job_type = ? WHERE id = ? AND check_order = ?
+                    """, result.status().name(), Timestamp.from(result.checkedAt()), result.errorCode(),
+                    detected == null ? null : detected.name(), job.id(), ticket.order()) == 1;
+        });
+    }
+
+    public record CheckTicket(ExternalJobConnection.Credentials connection, ExternalJobDefinition job, long order) {}
+
     private ExternalJobDefinition createJob(UUID connectionId, JobRegistration registration) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO external_job_definition (id, connection_id, engine, external_id, external_name, job_type)
-                VALUES (?, ?, 'JENKINS', ?, ?, ?)
+                INSERT INTO external_job_definition (id, connection_id, engine, external_id, external_name, job_type,
+                    check_status, last_checked_at)
+                VALUES (?, ?, 'JENKINS', ?, ?, ?, 'SUCCESS', clock_timestamp())
                 """, id, connectionId, registration.externalId(), registration.externalName(), registration.type().name());
         ExternalJobDefinition job = job(connectionId, id).orElseThrow();
         saveInitialContract(job, registration);
@@ -255,7 +360,7 @@ public class ExternalJobCatalog {
         jdbc.update("""
                 UPDATE external_job_definition SET status = 'ACTIVE', external_name = ?, job_type = ?, detected_job_type = NULL,
                 type_revision = type_revision + ?, version = version + 1, updated_at = now(),
-                check_status = NULL, last_checked_at = NULL, last_check_error_code = NULL,
+                check_status = 'SUCCESS', last_checked_at = clock_timestamp(), last_check_error_code = NULL,
                 check_started_at = NULL, check_order = nextval('external_job_check_order')
                 WHERE id = ?
                 """, registration.externalName(), registration.type().name(), typeIncrement, previous.id());
@@ -313,9 +418,9 @@ public class ExternalJobCatalog {
                 + (lock ? " FOR UPDATE" : ""), (row, index) -> jobRow(row), connection, id).stream().findFirst();
     }
 
-    private Optional<ExternalJobDefinition> findJobByExternalId(UUID connection, String externalId) {
-        return jdbc.query("SELECT * FROM external_job_definition WHERE connection_id = ? AND external_id = ? FOR UPDATE",
-                (row, index) -> jobRow(row), connection, externalId).stream().findFirst();
+    private Optional<ExternalJobDefinition> findJobByExternalId(UUID connection, String externalId, boolean lock) {
+        return jdbc.query("SELECT * FROM external_job_definition WHERE connection_id = ? AND external_id = ?"
+                + (lock ? " FOR UPDATE" : ""), (row, index) -> jobRow(row), connection, externalId).stream().findFirst();
     }
 
     private ExternalJobConnection lockConnection(UUID id) {

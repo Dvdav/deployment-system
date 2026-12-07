@@ -56,8 +56,13 @@ class ExternalJobCatalogTest {
         }
         var source = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + SCHEMA,
                 username, password);
-        Flyway.configure().dataSource(source).defaultSchema(SCHEMA).load().migrate();
+        Flyway.configure().dataSource(source).defaultSchema(SCHEMA).target("5").load().migrate();
         jdbc = new JdbcTemplate(source);
+        jdbc.update("""
+                INSERT INTO nexus_connection (id, name, url, ciphertext, nonce, key_id)
+                VALUES (?, 'Existing Nexus', 'https://previous.example', ?, ?, 'legacy-test-key')
+                """, UUID.randomUUID(), new byte[16], new byte[12]);
+        Flyway.configure().dataSource(source).defaultSchema(SCHEMA).load().migrate();
         catalog = new ExternalJobCatalog(jdbc, new DataSourceTransactionManager(source), json,
                 new DependencyGuard(List.of(target -> target.kind() == DependencyGuard.Kind.EXTERNAL_JOB_DEFINITION
                         ? references.get() : List.of())));
@@ -86,6 +91,15 @@ class ExternalJobCatalogTest {
         } else if (jdbc != null) {
             jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
         }
+    }
+
+    @Test
+    void upgradesTheExistingCatalogWithoutChangingNexusData() {
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE version IS NOT NULL AND success ORDER BY installed_rank",
+                String.class)).containsExactly("1", "2", "3", "4", "5", "6");
+        assertThat(jdbc.queryForObject("SELECT key_id FROM nexus_connection WHERE name = 'Existing Nexus'",
+                String.class)).isEqualTo("legacy-test-key");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM jenkins_operation", Long.class)).isZero();
     }
 
     @Test
