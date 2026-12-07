@@ -6,6 +6,7 @@ import SystemStatus from '../features/system/SystemStatus';
 import AppearanceSettings from './AppearanceSettings';
 import { type Appearance, foregroundFor, makeTheme, readAppearance, saveAppearance } from './appearance';
 
+const JenkinsConnections = lazy(() => import('../features/jenkins/JenkinsConnections'));
 const NexusConnections = lazy(() => import('../features/nexus/NexusConnections'));
 
 export default function App() {
@@ -31,7 +32,7 @@ export default function App() {
               Deployment System
             </Typography>
             <Box component="nav" aria-label="Main navigation" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-              {[['/', 'System status'], ['/environments', 'Environments'], ['/nexus-connections', 'Nexus connections']].map(([href, label]) => (
+              {[['/', 'System status'], ['/environments', 'Environments'], ['/nexus-connections', 'Nexus connections'], ['/jenkins-connections', 'Jenkins connections']].map(([href, label]) => (
                 <Button key={href} href={href} aria-current={path === href ? 'page' : undefined}
                   sx={{ color: 'inherit', bgcolor: path === href ? alpha(navigationText, 0.14) : 'transparent',
                     '&:hover': { bgcolor: alpha(navigationText, 0.2) } }}>
@@ -52,6 +53,9 @@ export default function App() {
           : path === '/environments' ? <Environments primaryButton={appearance.primaryButton} />
           : path === '/nexus-connections' ? <Suspense fallback={<Skeleton variant="rounded" height={130} aria-label="Loading Nexus connections" />}>
             <NexusConnections primaryButton={appearance.primaryButton} />
+          </Suspense>
+          : path === '/jenkins-connections' ? <Suspense fallback={<Skeleton variant="rounded" height={130} aria-label="Loading Jenkins connections" />}>
+            <JenkinsConnections primaryButton={appearance.primaryButton} />
           </Suspense>
           : <Typography>Page not found</Typography>}
       </Container>

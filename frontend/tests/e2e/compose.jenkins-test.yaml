@@ -1,0 +1,15 @@
+services:
+  backend:
+    environment:
+      DS_SECURITY_JENKINS_ALLOW_LOCAL_HTTP: "true"
+  jenkins-fixture:
+    image: node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+    network_mode: service:backend
+    volumes:
+      - ./frontend/tests/e2e/jenkins-fixture.mjs:/app/jenkins-fixture.mjs:ro
+    command: ["node", "/app/jenkins-fixture.mjs"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18087/ready').then(r => {if (!r.ok) process.exit(1)})"]
+      interval: 2s
+      timeout: 2s
+      retries: 10

@@ -2,7 +2,7 @@ package io.github.dvdav.deploymentsystem;
 
 import java.util.Arrays;
 
-import io.github.dvdav.deploymentsystem.nexus.NexusKeyCommands;
+import io.github.dvdav.deploymentsystem.security.CredentialKeyCommands;
 import org.springframework.boot.Banner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
@@ -23,7 +23,7 @@ public class DeploymentSystemApplication {
         try (var context = new SpringApplicationBuilder(DeploymentSystemApplication.class)
                 .web(WebApplicationType.NONE).bannerMode(Banner.Mode.OFF)
                 .run("--logging.level.root=OFF")) {
-            return context.getBean(NexusKeyCommands.class).run(Arrays.asList(args));
+            return context.getBean(CredentialKeyCommands.class).run(Arrays.asList(args));
         } catch (RuntimeException ignored) {
             System.err.println("The key command could not run. Check the database and encryption configuration.");
             return 1;

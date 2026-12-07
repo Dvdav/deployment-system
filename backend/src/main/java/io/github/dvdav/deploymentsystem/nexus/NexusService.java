@@ -218,7 +218,7 @@ public class NexusService {
     }
 
     static byte[] context(UUID id) {
-        return ("nexus_connection:" + id).getBytes(StandardCharsets.US_ASCII);
+        return EncryptionService.credentialContext("nexus_connection", id);
     }
 
     private static NexusCheckService.Connection checkCredentials(URI url, byte[] raw) {

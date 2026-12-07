@@ -1,41 +1,41 @@
-.nexus-columns {
+.integration-columns {
   display: grid;
   grid-template-columns: minmax(240px, 0.9fr) minmax(0, 2fr);
   gap: 1.25rem;
   align-items: start;
 }
 
-.nexus-columns > * {
+.integration-columns > * {
   background: var(--app-surface);
   border: 1px solid var(--app-border);
   border-radius: var(--app-radius);
   padding: var(--app-panel-space);
 }
 
-.nexus .nexus-row {
+.integration-catalog .integration-row {
   border-inline-start: 3px solid transparent;
   border-radius: var(--app-radius);
   gap: 0.35rem;
   min-height: var(--app-row-height);
 }
 
-.nexus .nexus-row:hover {
+.integration-catalog .integration-row:hover {
   background: var(--app-hover);
 }
 
-.nexus .nexus-row.selected,
-.nexus .nexus-row.highlight {
+.integration-catalog .integration-row.selected,
+.integration-catalog .integration-row.highlight {
   background: var(--app-selected);
   border-inline-start-color: var(--app-accent);
 }
 
-.nexus .nexus-row.archived {
+.integration-catalog .integration-row.archived {
   color: var(--app-secondary-text);
   font-style: italic;
 }
 
-.nexus .nexus-row-label,
-.nexus .nexus-repository-name {
+.integration-catalog .integration-row-label,
+.integration-catalog .integration-item-name {
   flex: 1;
   min-width: 0;
   justify-content: flex-start;
@@ -43,17 +43,17 @@
   overflow-wrap: anywhere;
 }
 
-.nexus .nexus-row-action {
+.integration-catalog .integration-row-action {
   opacity: 0;
   margin-inline-end: 0.25rem;
 }
 
-.nexus-row:hover .nexus-row-action,
-.nexus-row:focus-within .nexus-row-action {
+.integration-row:hover .integration-row-action,
+.integration-row:focus-within .integration-row-action {
   opacity: 1;
 }
 
-.nexus-trash {
+.integration-trash {
   display: block;
   width: 10px;
   height: 11px;
@@ -64,7 +64,7 @@
   margin: 3px;
 }
 
-.nexus-trash::before {
+.integration-trash::before {
   content: '';
   position: absolute;
   height: 1.5px;
@@ -75,13 +75,13 @@
 }
 
 @media (max-width: 760px) {
-  .nexus-columns {
+  .integration-columns {
     grid-template-columns: 1fr;
   }
 }
 
 @media (hover: none) {
-  .nexus .nexus-row-action {
+  .integration-catalog .integration-row-action {
     opacity: 1;
   }
 }

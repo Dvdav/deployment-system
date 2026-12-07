@@ -158,6 +158,6 @@ class PostgresMigrationTest {
     private void assertMigrationsAppliedOnce(JdbcTemplate jdbc) {
         assertThat(jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank",
-                String.class)).containsExactly("1", "2", "3", "4");
+                String.class)).containsExactly("1", "2", "3", "4", "5", "6");
     }
 }

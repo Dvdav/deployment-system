@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import io.github.dvdav.deploymentsystem.integration.IntegrationUrl;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -24,27 +25,14 @@ class NexusUrlPolicy {
 
     URI normalize(String url) {
         try {
-            URI input = URI.create(url.strip());
-            String scheme = input.getScheme().toLowerCase(Locale.ROOT);
-            String host = input.getHost().toLowerCase(Locale.ROOT);
-            int port = input.getPort();
-            boolean localHttp = scheme.equals("http") && allowLocalHttp && LOOPBACK.contains(host);
-            if ((!scheme.equals("https") && !localHttp) || !allowedHosts.contains(host)
-                    || input.getRawUserInfo() != null || input.getRawQuery() != null || input.getRawFragment() != null
-                    || port == 0 || port > 65535) {
+            URI normalized = IntegrationUrl.normalize(url);
+            String host = normalized.getHost();
+            boolean localHttp = allowLocalHttp && LOOPBACK.contains(host);
+            if ((!normalized.getScheme().equals("https") && !localHttp) || !allowedHosts.contains(host)) {
                 throw new IllegalArgumentException();
             }
-            String path = input.getRawPath();
-            if (path.toLowerCase(Locale.ROOT).matches(".*%(?:2f|5c|25).*")
-                    || Arrays.stream(input.getPath().split("/", -1)).anyMatch(segment -> segment.equals(".") || segment.equals("..")
-                    || segment.chars().anyMatch(Character::isISOControl))) {
-                throw new IllegalArgumentException();
-            }
-            if (port == (localHttp ? 80 : 443)) {
-                port = -1;
-            }
-            return URI.create(scheme + "://" + host + (port == -1 ? "" : ":" + port) + path.replaceFirst("/+$", ""));
-        } catch (IllegalArgumentException | NullPointerException ignored) {
+            return normalized;
+        } catch (IllegalArgumentException ignored) {
             throw new IllegalArgumentException("Use an allowed HTTPS URL without credentials, query, or fragment.");
         }
     }
