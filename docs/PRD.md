@@ -38,7 +38,7 @@
 | PRD-11 | Smart Redeployment по последнему известному состоянию DS, включая частичные targets, Force Redeploy и предупреждение о downgrade; не выдавать историю за реальный runtime inventory | [DS-008.4](specifications/DS-008.4_Smart_Redeployment_RU.md), PARTIAL |
 | PRD-12 | Durable execution через Temporal с реальными Jenkins/Ansible jobs, server-level результатами, таймаутами, операторскими решениями, повторным подключением и аудитом | [DS-009](specifications/DS-009_Deployment_Execution_Decisions_RU.md), [DS-008.5](specifications/DS-008.5_Execution_Lifecycle_RU.md); архитектура согласована, технические детали открыты |
 | PRD-13 | Безопасная конкуренция: блокировки Component + Environment, включая затронутые внешние компоненты, до разрешения неопределённости исполнения; независимые executions без пересечения ключей допустимы | [DS-008.6](specifications/DS-008.6_Concurrency_Safety_RU.md), механизм реализации OPEN |
-| PRD-14 | Production governance: только READY с ACTIVE Manifest, отдельные проверки deployment и ServiceNow CR; ServiceNow остаётся источником approvals | DS-008 Overview, Handover §3, Q-031; PARTIAL |
+| PRD-14 | Production governance: только READY с ACTIVE Manifest, отдельные проверки deployment и ServiceNow CR; ServiceNow остаётся источником approvals; DS проверяет существующие CR, но не создаёт их | DS-008 Overview, Handover §3, Q-031; PARTIAL |
 | PRD-15 | История релизов, manifests, plans, executions, steps, attempts и operator decisions без секретов; административный аудит по отдельному этапу | DS-008.5, DS-002/003, Handover; PARTIAL |
 
 ## 4. Ключевые бизнес-правила
@@ -93,6 +93,8 @@ Retry только для необходимых failed/timed-out targets пос
 ## 7. Scope / Non-goals
 
 В MVP не вводить автоматический Nexus promotion, обязательный конвейер окружений, собственный approval engine, отдельные infrastructure zones, пользовательские множественные labels, несколько instances одного Component на одном хосте/окружении, глобальную иерархию параметров, автоматический выбор job/controller, автоматический rollback, HA-aware rolling и параллельность независимых компонентов внутри одного Execution. REMOVE, Jira, полноценный RBAC и административный аудит — отдельные решения/этапы; сроки и объём не утверждать автоматически. Отдельная сущность ArtifactSource persistence не нужна: NexusRepository реализует интерфейс. Не создавать таблицы будущих модулей преждевременно.
+
+Создание ServiceNow Change Requests не входит в scope проекта Deployment System (не только MVP); CR создаются вне DS. Проверка существующих CR и их approvals остаётся обязательной частью Production Governance; точные правила привязки и проверки согласуются отдельно. Решение владельца от 15.12.2026.
 
 ## 8. Открытые решения и расхождения
 
