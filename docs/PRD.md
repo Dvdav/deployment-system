@@ -38,8 +38,9 @@
 | PRD-11 | Smart Redeployment по последнему известному состоянию DS, включая частичные targets, Force Redeploy и предупреждение о downgrade; не выдавать историю за реальный runtime inventory | [DS-008.4](specifications/DS-008.4_Smart_Redeployment_RU.md), PARTIAL |
 | PRD-12 | Durable execution через Temporal с реальными Jenkins/Ansible jobs, server-level результатами, таймаутами, операторскими решениями, повторным подключением и аудитом | [DS-009](specifications/DS-009_Deployment_Execution_Decisions_RU.md), [DS-008.5](specifications/DS-008.5_Execution_Lifecycle_RU.md); архитектура согласована, технические детали открыты |
 | PRD-13 | Безопасная конкуренция: блокировки Component + Environment, включая затронутые внешние компоненты, до разрешения неопределённости исполнения; независимые executions без пересечения ключей допустимы | [DS-008.6](specifications/DS-008.6_Concurrency_Safety_RU.md), механизм реализации OPEN |
-| PRD-14 | Production governance: только READY с ACTIVE Manifest, отдельные проверки deployment и CR; внешняя система управления Change Requests остаётся источником approvals; DS проверяет существующие CR, но не создаёт их | DS-008 Overview, Handover §3, Q-031; PARTIAL |
+| PRD-14 | Production governance: только READY с ACTIVE Manifest, отдельные проверки deployment и CR; внешняя система управления Change Requests остаётся источником approvals; DS проверяет CR через общий контракт интеграции (PRD-16) | DS-008 Overview, Handover §3, Q-031; PARTIAL |
 | PRD-15 | История релизов, manifests, plans, executions, steps, attempts и operator decisions без секретов; административный аудит по отдельному этапу | DS-008.5, DS-002/003, Handover; PARTIAL |
+| PRD-16 | Реестр подключений к внешним REST-системам управления Change Requests по аналогии с Nexus/Jenkins/Ansible; независимый от поставщика интерфейс для создания CR на основании переданных данных и проверки существующих CR/approvals. Конкретную корпоративную реализацию интерфейса предоставляет владелец продукта вне данного проекта | Решение владельца 15.12.2026; граница согласована, детали OPEN |
 
 ## 4. Ключевые бизнес-правила
 
@@ -94,7 +95,7 @@ Retry только для необходимых failed/timed-out targets пос
 
 В MVP не вводить автоматический Nexus promotion, обязательный конвейер окружений, собственный approval engine, отдельные infrastructure zones, пользовательские множественные labels, несколько instances одного Component на одном хосте/окружении, глобальную иерархию параметров, автоматический выбор job/controller, автоматический rollback, HA-aware rolling и параллельность независимых компонентов внутри одного Execution. REMOVE, Jira, полноценный RBAC и административный аудит — отдельные решения/этапы; сроки и объём не утверждать автоматически. Отдельная сущность ArtifactSource persistence не нужна: NexusRepository реализует интерфейс. Не создавать таблицы будущих модулей преждевременно.
 
-Создание Change Requests не входит в scope проекта Deployment System (не только MVP); CR создаются вне DS. Проверка существующих CR и их approvals остаётся обязательной частью Production Governance; точные правила привязки и проверки согласуются отдельно. Решение владельца от 15.12.2026.
+В scope DS входят регистрация подключений к внешним REST-системам управления Change Requests и общий контракт интеграции, позволяющий передавать данные для создания CR и проверять существующие CR/approvals. Вне scope DS остаются реализация адаптера конкретной корпоративной системы (её предоставляет владелец продукта), внутренние механизмы создания и согласования заявок во внешней системе. DS не является источником approvals. Без достоверной проверки обязательных условий Production Governance реальный PRODUCTION deployment запрещён. Решение владельца от 15.12.2026 уточняет и заменяет ранее зафиксированное исключение создания CR: возможность вызова создания через интерфейс входит в scope, конкретная реализация — нет.
 
 ## 8. Открытые решения и расхождения
 
@@ -110,7 +111,7 @@ Retry только для необходимых failed/timed-out targets пос
 | Release Management | Revision/concurrency редактирования и атомарный READY, READY → DRAFT при активном execution, финальный статус после production, детальный lifecycle и API открыты. |
 | Configuration | Маппинг DS-generated параметров на внешние jobs, защита overrides, принятие контрактов и реакция на drift; детали DS-008.1 и будущего этапа. |
 | Execution | Реализация distributed locks, таймауты, критерии подтверждения STOP/START, correlation и recovery; не считать решёнными. |
-| Governance | Точная привязка CR из внешней системы управления Change Requests к окружению, окну и Execution, повторная проверка, RBAC и корпоративный secret management. |
+| Governance | Точная привязка CR из внешней системы управления Change Requests к окружению, окну и Execution, повторная проверка, RBAC и корпоративный secret management. Для PRD-16 открыты модель подключения и аутентификация, данные запроса и результата создания CR, контракт получения статуса/approvals, выбор подключения, момент и способ вызова создания CR, ошибки, идемпотентность и критерии приёмки. |
 | Product acceptance | KPI/SLA, эксплуатационные требования, реальные корпоративные интеграции и явная приёмка не подтверждены этим документом. |
 
 ## 9. Организация разработки и статус
