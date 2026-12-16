@@ -4,9 +4,10 @@ import {
   IconButton, InputAdornment, List, ListItem, MenuItem, Skeleton, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { useLeaveWarning } from '../../shared/ui/useLeaveWarning';
-import CheckIndicator from './CheckIndicator';
+import CheckIndicator from '../../shared/ui/CheckIndicator';
 import { Connection, nexusApi, NexusProblem, Receipt, Repository, RepositoryType, visibleProblem } from './api';
-import './nexus.css';
+import { ProblemAlert, RowAction } from '../../shared/ui/IntegrationControls';
+import '../../shared/ui/integration-catalog.css';
 
 type ConnectionDraft = {
   kind: 'create' | 'edit'; name: string; url: string; description: string;
@@ -76,26 +77,6 @@ function validate(draft: Draft): FieldErrors {
     }
   }
   return issues;
-}
-
-function ProblemAlert({ problem, retry }: { problem: NexusProblem; retry?: () => void }) {
-  return <Alert severity="error" action={retry && <Button onClick={retry}>Retry</Button>}>
-    {problem.message}
-    {problem.dependencies.length > 0 && <ul>
-      {problem.dependencies.map(reference => <li key={reference.type + reference.id}>{reference.name} ({reference.type})</li>)}
-    </ul>}
-    {problem.correlationId && <Typography display="block" variant="caption">Reference {problem.correlationId}</Typography>}
-  </Alert>;
-}
-
-function RowAction({ name, restore, reason, action }: { name: string; restore?: boolean; reason?: string; action: () => void }) {
-  return <Tooltip title={reason ?? (restore ? 'Restore' : 'Archive')}>
-    <span className="nexus-row-action" tabIndex={reason ? 0 : undefined}>
-      <IconButton size="small" disabled={!!reason} aria-label={(restore ? 'Restore ' : 'Archive ') + name} onClick={action}>
-        {restore ? '↶' : <Box component="span" className="nexus-trash" aria-hidden="true" />}
-      </IconButton>
-    </span>
-  </Tooltip>;
 }
 
 export default function NexusConnections({ primaryButton }: { primaryButton: 'outlined' | 'contained' }) {
@@ -431,7 +412,7 @@ export default function NexusConnections({ primaryButton }: { primaryButton: 'ou
     <Button disabled={unavailable} onClick={resetDraft}>Cancel</Button>
   </Stack>;
 
-  return <Stack className="nexus" spacing={2.5}>
+  return <Stack className="integration-catalog" spacing={2.5}>
     <Typography component="h1" variant="h4" fontWeight={750}>Nexus connections</Typography>
     {problem && <ProblemAlert problem={problem} />}
     {problem?.code === 'VERSION_CONFLICT' && draft?.kind === 'edit' && draft.baseline && !draftUnavailable
@@ -454,7 +435,7 @@ export default function NexusConnections({ primaryButton }: { primaryButton: 'ou
         writing.current = false;
       }
     }}>Check result</Button>}>The result of the last change is unknown. Check its result before making another change.</Alert>}
-    <Box className="nexus-columns">
+    <Box className="integration-columns">
       <Stack component="aside" spacing={1.5} aria-label="Nexus connections">
         <Button variant={primaryButton} disabled={unavailable} onClick={() => begin({ ...emptyDraft })}>Add connection</Button>
         <FormControlLabel label="Show archived" control={<Checkbox checked={archives} onChange={event => {
@@ -473,11 +454,11 @@ export default function NexusConnections({ primaryButton }: { primaryButton: 'ou
         {connections && visible.length === 0 && <Typography color="text.secondary">No Nexus connections configured</Typography>}
         <List disablePadding>
           {visible.map(connection => <ListItem disablePadding key={connection.id}
-            className={'nexus-row' + (current?.id === connection.id && draft?.kind !== 'create' ? ' selected' : '')
+            className={'integration-row' + (current?.id === connection.id && draft?.kind !== 'create' ? ' selected' : '')
               + (connection.status === 'INACTIVE' ? ' archived' : '') + (highlight === connection.id ? ' highlight' : '')}>
             <CheckIndicator name={connection.name} diagnostics={connection.diagnostics} pending={checking.has(connection.id)}
               check={connection.status === 'ACTIVE' ? () => void check('/' + connection.id, connection) : undefined} />
-            <Button className="nexus-row-label" color="inherit"
+            <Button className="integration-row-label" color="inherit"
               aria-current={current?.id === connection.id && draft?.kind !== 'create' ? 'true' : undefined}
               onClick={() => {
                 if ((connection.id !== selected || draft?.kind === 'create') && discard()) {
@@ -551,11 +532,11 @@ export default function NexusConnections({ primaryButton }: { primaryButton: 'ou
               {filtered.map(repository => {
                 const restored = repository.status === 'INACTIVE';
                 const duplicate = restored && repoRows.some(row => row.status === 'ACTIVE' && row.name === repository.name);
-                return <ListItem disablePadding className={'nexus-row' + (restored ? ' archived' : '')
+                return <ListItem disablePadding className={'integration-row' + (restored ? ' archived' : '')
                   + (highlight === repository.id ? ' highlight' : '')} key={repository.id}>
                   <CheckIndicator name={repository.name} diagnostics={repository.diagnostics} pending={checking.has(repository.id)}
                     check={active && !restored ? () => void check('/' + current.id + '/repositories/' + repository.id, current, repository) : undefined} />
-                  <Typography className="nexus-repository-name">{repository.name}</Typography>
+                  <Typography className="integration-item-name">{repository.name}</Typography>
                   <Typography variant="caption" color="text.secondary">{repository.type}</Typography>
                   {active && <RowAction name={repository.name} restore={restored}
                     reason={blocked[repository.id] ?? (unavailable ? 'A change is pending.' : duplicate ? 'An active repository already uses this name.' : undefined)}

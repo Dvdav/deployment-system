@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dvdav.deploymentsystem.integration.CheckResult;
 import io.github.dvdav.deploymentsystem.integration.IntegrationCheck;
+import io.github.dvdav.deploymentsystem.integration.ReadOnlyHttpClient;
 import org.springframework.stereotype.Service;
 
 import static io.github.dvdav.deploymentsystem.integration.CheckResult.Status.*;
@@ -80,10 +81,10 @@ class NexusCheckService implements IntegrationCheck<NexusCheckService.Connection
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
             return result(UNREACHABLE, "NEXUS_NETWORK_ERROR");
-        } catch (JacksonException | NexusHttpClient.InvalidResponse ignored) {
+        } catch (JacksonException | ReadOnlyHttpClient.InvalidResponse ignored) {
             return degraded("NEXUS_API_ERROR");
         } catch (IOException failure) {
-            if (NexusHttpClient.hasTlsFailure(failure)) {
+            if (ReadOnlyHttpClient.hasTlsFailure(failure)) {
                 return degraded("NEXUS_TLS_ERROR");
             }
             return result(UNREACHABLE, failure instanceof HttpTimeoutException ? "NEXUS_TIMEOUT" : "NEXUS_NETWORK_ERROR");

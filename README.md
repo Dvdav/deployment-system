@@ -176,3 +176,7 @@ Playwright создаёт отдельные Docker Compose проекты и в
 ## Nexus connections
 
 Open **Nexus connections** to register Nexus 3 connections and repositories, replace a User Token, or run a check from a status indicator. See [DS-003 setup and verification](docs/NEXUS_CONNECTIONS.md) for key configuration, Docker and Hybrid startup, CLI rotation and the acceptance checklist.
+
+## Jenkins connections
+
+Open **Jenkins connections** to register pipelines, check Jenkins and synchronize declared job parameters. See [DS-004 setup and verification](docs/JENKINS_CONNECTIONS.md) for permissions, key configuration, Docker and Hybrid startup, and acceptance on a real Jenkins controller.

@@ -1,6 +1,7 @@
 package io.github.dvdav.deploymentsystem.security;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
@@ -8,6 +9,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
@@ -63,6 +65,10 @@ public class EncryptionService {
         } catch (IllegalArgumentException ignored) {
             // An invalid entry must not make unrelated historical keys unavailable.
         }
+    }
+
+    public static byte[] credentialContext(String table, UUID id) {
+        return (table + ":" + id).getBytes(StandardCharsets.US_ASCII);
     }
 
     public String requireActiveKey() {

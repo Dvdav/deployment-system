@@ -1,7 +1,6 @@
 package io.github.dvdav.deploymentsystem.nexus;
 
-import java.net.URI;
-import java.util.UUID;
+import io.github.dvdav.deploymentsystem.integration.IntegrationProblems;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
@@ -75,10 +74,6 @@ class NexusErrorAdvice {
     }
 
     private ProblemDetail problem(HttpStatus status, String code, String message) {
-        var value = ProblemDetail.forStatusAndDetail(status, message);
-        value.setType(URI.create("urn:ds:error:" + code));
-        value.setProperty("code", code);
-        value.setProperty("correlationId", UUID.randomUUID().toString());
-        return value;
+        return IntegrationProblems.response(status, code, message);
     }
 }

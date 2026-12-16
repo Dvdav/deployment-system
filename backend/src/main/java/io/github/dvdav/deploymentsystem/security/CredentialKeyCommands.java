@@ -1,4 +1,4 @@
-package io.github.dvdav.deploymentsystem.nexus;
+package io.github.dvdav.deploymentsystem.security;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.UUID;
 import javax.sql.DataSource;
 
-import io.github.dvdav.deploymentsystem.security.EncryptionService;
 import io.github.dvdav.deploymentsystem.security.EncryptionService.Payload;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -16,14 +15,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
-public class NexusKeyCommands {
+public class CredentialKeyCommands {
     private static final long ROTATION_LOCK = 0x44534e455855534cL;
     private final DataSource source;
     private final JdbcTemplate jdbc;
     private final EncryptionService encryption;
     private final TransactionTemplate transaction;
 
-    NexusKeyCommands(DataSource source, JdbcTemplate jdbc, EncryptionService encryption, PlatformTransactionManager transactions) {
+    public CredentialKeyCommands(DataSource source, JdbcTemplate jdbc, EncryptionService encryption, PlatformTransactionManager transactions) {
         this.source = source;
         this.jdbc = jdbc;
         this.encryption = encryption;
@@ -45,7 +44,11 @@ public class NexusKeyCommands {
     }
 
     private int status() {
-        jdbc.query("SELECT key_id, count(*) FROM nexus_connection GROUP BY key_id ORDER BY key_id", rows -> {
+        jdbc.query("""
+                SELECT key_id, count(*) FROM (
+                    SELECT key_id FROM nexus_connection UNION ALL SELECT key_id FROM external_job_connection
+                ) configured_keys GROUP BY key_id ORDER BY key_id
+                """, rows -> {
             String id = rows.getString(1);
             System.out.printf("key=%s records=%d%n", id.matches("[A-Za-z0-9._-]{1,80}") ? id : "[invalid]", rows.getLong(2));
         });
@@ -63,13 +66,15 @@ public class NexusKeyCommands {
                 int updated = 0;
                 int verified = 0;
                 int failed = 0;
-                for (UUID id : jdbc.queryForList("SELECT id FROM nexus_connection ORDER BY id", UUID.class)) {
-                    try {
-                        boolean changed = Boolean.TRUE.equals(transaction.execute(scope -> processRecord(id, active, dryRun)));
-                        updated += changed ? 1 : 0;
-                        verified += changed ? 0 : 1;
-                    } catch (RuntimeException ignored) {
-                        failed++;
+                for (CredentialTable table : CredentialTable.values()) {
+                    for (UUID id : jdbc.queryForList("SELECT id FROM " + table.sqlName + " ORDER BY id", UUID.class)) {
+                        try {
+                            boolean changed = Boolean.TRUE.equals(transaction.execute(scope -> processRecord(table, id, active, dryRun)));
+                            updated += changed ? 1 : 0;
+                            verified += changed ? 0 : 1;
+                        } catch (RuntimeException ignored) {
+                            failed++;
+                        }
                     }
                 }
                 System.out.printf("verified=%d rotated=%d failed=%d%n", verified, updated, failed);
@@ -83,25 +88,35 @@ public class NexusKeyCommands {
         }
     }
 
-    private boolean processRecord(UUID id, String active, boolean dryRun) {
+    private boolean processRecord(CredentialTable table, UUID id, String active, boolean dryRun) {
         jdbc.execute("SET LOCAL lock_timeout = '3s'");
-        Payload payload = jdbc.queryForObject("SELECT key_id, nonce, ciphertext FROM nexus_connection WHERE id = ? FOR UPDATE",
+        Payload payload = jdbc.queryForObject("SELECT key_id, nonce, ciphertext FROM " + table.sqlName + " WHERE id = ? FOR UPDATE",
                 (row, index) -> new Payload(row.getString("key_id"), row.getBytes("nonce"), row.getBytes("ciphertext")), id);
         if (!dryRun && payload.keyId().equals(active)) {
             return false;
         }
-        byte[] context = NexusService.context(id);
+        byte[] context = EncryptionService.credentialContext(table.sqlName, id);
         byte[] raw = encryption.decrypt(payload, context);
         try {
             if (active == null || dryRun) {
                 return false;
             }
             Payload rotated = encryption.encrypt(raw, context);
-            jdbc.update("UPDATE nexus_connection SET key_id = ?, nonce = ?, ciphertext = ? WHERE id = ?",
+            jdbc.update("UPDATE " + table.sqlName + " SET key_id = ?, nonce = ?, ciphertext = ? WHERE id = ?",
                     rotated.keyId(), rotated.nonce(), rotated.ciphertext(), id);
             return true;
         } finally {
             Arrays.fill(raw, (byte) 0);
+        }
+    }
+
+    private enum CredentialTable {
+        NEXUS("nexus_connection"), EXTERNAL_JOB("external_job_connection");
+
+        final String sqlName;
+
+        CredentialTable(String sqlName) {
+            this.sqlName = sqlName;
         }
     }
 

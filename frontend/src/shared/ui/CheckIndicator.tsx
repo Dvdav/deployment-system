@@ -1,5 +1,9 @@
 import { Box, CircularProgress, IconButton, Tooltip } from '@mui/material';
-import type { Diagnostics } from './api';
+export type Diagnostics = {
+  status: 'SUCCESS' | 'DEGRADED' | 'UNREACHABLE' | null;
+  message?: string;
+  checkedAt: string | null;
+};
 
 const states = {
   SUCCESS: ['success.main', 'Verified'],
